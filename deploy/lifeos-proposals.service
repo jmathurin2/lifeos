@@ -1,0 +1,49 @@
+# lifeos-proposals.service — systemd USER unit: match recent friction to unused capabilities, weekly (W-62).
+#
+# Install (this file is the source of truth; the installed copy is a copy of it):
+#   cp deploy/lifeos-proposals.service deploy/lifeos-proposals.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-proposals.timer
+# Run once by hand:     systemctl --user start lifeos-proposals.service
+# Read the last run:    journalctl --user -u lifeos-proposals -n 40     (counts only, never text)
+# Turn it off:          systemctl --user disable --now lifeos-proposals.timer
+#
+# Why it exists: friction.db (W-58) and capabilities.json (W-59/60/61) are two more lists to read; once a week
+# this asks the LOCAL model (LAN vLLM via asks.py's client) for at most 3 concrete proposals tying the last 14
+# days of friction to capabilities not in use. Code — never the model — checks every friction id, verbatim quote,
+# capability state and `touches` mapping. Zero is a valid week. Nothing is applied and nothing outside readmodel/
+# is written.
+#
+# Failure semantics: a model outage, unreadable friction.db, or failed capabilities rebuild leaves the last good
+# week untouched, records the reason in proposals.status and exits non-zero.
+#   exit 0 ok · 2 bad arguments · 3 model down / read failed · 4 source unreadable · 5 filesystem.
+#
+# Timing: if capabilities.json is stale, capabilities.py rebuilds it first (~2–3 min), then one local LLM pass
+# (~10–30 s). 20 min is "hung".
+
+[Unit]
+Description=lifeos weekly proposals: friction + capabilities -> readmodel/proposals/<week>.json
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/proposals.py
+TimeoutStartSec=20min
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# The LAN model host over HTTP, plus DNS.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

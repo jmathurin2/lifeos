@@ -1,0 +1,26 @@
+# lifeos-asks.timer — read any debrief whose asks have not been read, every 15 minutes at :02, :17, :32, :47.
+#
+# NOT INSTALLED (see lifeos-asks.service for the install steps and how to turn it off).
+#
+# Why :02/15: lifeos-refresh.timer rebuilds the read model at :07, :22, :37, :52, and lifeos-speak.timer
+# voices at :12, :27, :42, :57. A reading run that starts five minutes BEFORE a rebuild lands its file in
+# time for that rebuild, so a debrief's asks are on screen at most one rebuild after it was written. It
+# stays clear of the TTS ticks, which share the GPU host.
+#
+# Why every 15 minutes and not once a day: the catch-ups land at ~14:55 (afternoon) and ~20:00 (evening) and
+# the owner reads them soon after. A run that finds nothing to do costs a vault scan and no network call.
+#
+# Persistent=true: if the box was off at a tick, run at the next boot instead of waiting a quarter hour.
+# Failure semantics: nothing retries inside a run; the next tick is the retry.
+
+[Unit]
+Description=lifeos debrief asks, every 15 minutes at :02
+
+[Timer]
+OnCalendar=*:02/15
+Persistent=true
+AccuracySec=30s
+Unit=lifeos-asks.service
+
+[Install]
+WantedBy=timers.target

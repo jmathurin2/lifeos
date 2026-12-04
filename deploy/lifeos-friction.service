@@ -1,0 +1,61 @@
+# lifeos-friction.service — systemd USER unit: collect what got in the owner's way, nightly (W-58).
+#
+# NOT INSTALLED. The orchestrator installs it (this file is the source of truth; the installed copy
+# is a copy of it):
+#   cp deploy/lifeos-friction.service deploy/lifeos-friction.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-friction.timer
+# Run it once by hand:  systemctl --user start lifeos-friction.service
+# Read the last run:    journalctl --user -u lifeos-friction -n 40      (counts per kind only, never text)
+# Turn it off:          systemctl --user disable --now lifeos-friction.timer
+#
+# Why it exists: every improvement so far began with the owner noticing a problem and directing the fix. The
+# signals are already on disk (a re-sent message, a slow answer, a failed cron job, an ask marked wrong that came
+# back); this gathers them into readmodel/friction.db, one row per occurrence, for W-62's weekly proposals.
+# It reads, READ-ONLY: the personal profile's state.db (Telegram sessions only), its cron/jobs.json, readmodel/
+# answers.db and readmodel/lifeos.db. It writes readmodel/friction.db, friction.status and .friction.lock, and
+# nothing else: nothing under ~/.hermes is written and no .env is opened. Only the LOCAL model (the LAN vLLM,
+# via asks.py's client, loopback/LAN check and verbatim-quote guard) reads message text, for one kind
+# (`correction`); a quote is kept only if it is verbatim in the owner's own message and never leaves
+# friction.db (not in git, not in the journal). See readmodel/friction.py's docstring.
+#
+# Failure semantics: a model outage skips only the `correction` kind (the rule-found kinds are still written),
+# is recorded in friction.status and exits 3; an unreadable source skips only the kinds that need it and exits 4.
+# A second run over the same data adds 0 rows (the id is a hash of what happened). The next night is the retry.
+#   exit 0 ok · 2 bad arguments · 3 model down / read failed · 4 a source could not be read · 5 filesystem.
+#
+# Timing: the rule kinds take about a second. The first run reads every owner message of the last 35 days with
+# the model (~180 messages, ~3 min measured 2026-11-16); after that only the day's new ones. 20 min is "hung".
+#
+# The sandbox is the hard rule, enforced by the OS: the whole filesystem is read-only to this job except
+# readmodel/. ProtectHome=read-only is what lets it read ~/.hermes/profiles/personal/ and nothing more. (state.db
+# is opened mode=ro, or immutable=1 when it is WAL-mode without sidecars: a plain read-only open would have to
+# create them, which the sandbox refuses and the code avoids.) The one network destination is the LAN model host;
+# asks.py refuses any other address itself.
+
+[Unit]
+Description=lifeos friction log: what got in the way -> readmodel/friction.db
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/friction.py
+TimeoutStartSec=20min
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# The LAN model host over HTTP, plus DNS.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

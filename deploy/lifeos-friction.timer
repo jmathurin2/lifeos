@@ -1,0 +1,24 @@
+# lifeos-friction.timer — collect what got in the owner's way, nightly at 03:40 local.
+#
+# NOT INSTALLED (see lifeos-friction.service for the install steps and how to turn it off).
+#
+# Why 03:40: it is after Hermes' own overnight jobs (one of the personal profile's jobs runs at 03:00) have
+# written their last result, so `job_failed` sees the night's outcome; it is well before lifeos-nightly
+# (05:30); and it stays clear of the 15-minute ticks (:02 asks, :05 answers, :07 refresh, :12 speak).
+# Nightly and not every 15 minutes: friction is a weekly question (W-62 reads 14 days of it), and the
+# model reads each message once.
+#
+# Persistent=true: if the box was off at 03:40, run at the next boot instead of skipping the day.
+# Failure semantics: nothing retries inside a run; the next night is the retry.
+
+[Unit]
+Description=lifeos friction log, nightly at 03:40
+
+[Timer]
+OnCalendar=*-*-* 03:40:00
+Persistent=true
+AccuracySec=1min
+Unit=lifeos-friction.service
+
+[Install]
+WantedBy=timers.target

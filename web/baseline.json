@@ -1,0 +1,85 @@
+{
+  "layout": {
+    "countLeft": 30,
+    "debriefHeight": 353,
+    "debriefLeft": 30,
+    "debriefTop": 159.5,
+    "debriefWidth": 330,
+    "deckClientWidth": 358,
+    "deckMarginLeft": "-14px",
+    "deckScrollWidth": 1503,
+    "docClientWidth": 390,
+    "docScrollWidth": 390,
+    "firstRowTop": 565.5,
+    "greetingTop": 94,
+    "headerHeight": 78,
+    "innerWidth": 390,
+    "listTop": 532.5,
+    "longTokenBad": 0,
+    "longTokenCardWidth": 358,
+    "longTokenTodayWidth": 390,
+    "moduleLeft": 30,
+    "moduleOverflow": 0,
+    "moduleWidth": 283.8,
+    "notesConsistent": true,
+    "todayClientWidth": 358,
+    "todayPaddingLeft": "14px",
+    "todayScrollWidth": 358
+  },
+  "measured_at": "2026-11-28",
+  "schema": 1,
+  "source": "fixture:live-brief",
+  "surfaces": {
+    ".card": {
+      "background": "rgba(255, 255, 255, 0.067)",
+      "blur": "blur(18px) saturate(1.2)",
+      "radius": "12px"
+    },
+    ".debrief": {
+      "background": "color(srgb 0.548021 0.435902 0.323783 / 0.275294)",
+      "blur": "blur(18px) saturate(1.2)",
+      "radius": "32px"
+    },
+    ".debrief__section": {
+      "background": "rgba(0, 0, 0, 0)",
+      "blur": "none",
+      "radius": "0px"
+    },
+    ".module": {
+      "background": "color(srgb 0.282679 0.534252 0.738229 / 0.220392)",
+      "blur": "blur(18px) saturate(1.2)",
+      "radius": "24px"
+    },
+    ".notes": {
+      "background": "rgba(255, 255, 255, 0.067)",
+      "blur": "blur(18px) saturate(1.2)",
+      "radius": "12px"
+    },
+    ".reading": {
+      "background": "rgba(255, 255, 255, 0.067)",
+      "blur": "blur(18px) saturate(1.2)",
+      "radius": "24px"
+    },
+    ".thread": {
+      "background": "rgba(255, 255, 255, 0.067)",
+      "blur": "blur(18px) saturate(1.2)",
+      "radius": "8px"
+    },
+    ".tile": {
+      "background": "rgba(255, 255, 255, 0.067)",
+      "blur": "blur(18px) saturate(1.2)",
+      "radius": "12px"
+    }
+  },
+  "viewport": {
+    "height": 844,
+    "width": 390
+  },
+  "wrap": {
+    ".brief": "anywhere",
+    ".brief__body": "anywhere",
+    ".debrief": "anywhere",
+    ".debrief__text": "anywhere",
+    ".debrief__text min-width": "0px"
+  }
+}

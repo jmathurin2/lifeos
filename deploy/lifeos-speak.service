@@ -1,0 +1,66 @@
+# lifeos-speak.service — systemd USER unit: give every recent debrief a voice (W-48).
+#
+# NOT INSTALLED. The orchestrator installs it (this file is the source of truth; the installed copy
+# is a copy of it):
+#   cp deploy/lifeos-speak.service deploy/lifeos-speak.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-speak.timer
+# Run it once by hand:  systemctl --user start lifeos-speak.service
+# Read the last run:    journalctl --user -u lifeos-speak -n 40
+# Turn it off:          systemctl --user disable --now lifeos-speak.timer
+#
+# Why it exists: Hermes deletes a catch-up's audio the moment Telegram has it, so the app has nothing
+# to play. This renders each debrief of the last three local days that has no playable audio with the
+# local long-form lane (Chatterbox Turbo, http://192.0.2.41:8882, model tts-long; owner decision D-3)
+# into readmodel/audio/<kind>-<slot>-<date>.ogg, with a .json manifest beside it. The 15-minute rebuild
+# FINDS those files by name and records them as the debrief's audio -- so a render outlives every
+# rebuild and is playable at the next one. See readmodel/speak.py's docstring.
+#
+# It is its own unit, not a build step, for the reason mail fetch is (lifeos-email.service): TTS is a
+# network call to a GPU box that can be down or restarting, and a rebuild must stay ~1 minute and never
+# fail because of it. `readmodel/build.sh` never calls TTS.
+#
+# Failure semantics: a TTS outage leaves every existing render untouched, writes no partial file, and
+# exits 3 (a failed unit you can see with `systemctl --user --failed`); the debriefs' text is unaffected.
+# The next tick is the retry. The `debriefs` note on Infra says how many debriefs still wait for a voice
+# and why (speak.py leaves a one-line `speak.status` beside the audio).
+#   exit 0 ok / nothing to do · 2 bad arguments · 3 lane down or a render failed · 4 vault unreadable
+#   · 5 filesystem problem.
+#
+# Timing: the lane's server restarts after EVERY request (~45 s) and a ~9,000-character script takes
+# about a minute on the GPU, so a first run over three days of debriefs can take several minutes;
+# 45 min is "hung", not "slow". A second tick while one is running is a no-op (the unit is still active,
+# and speak.py holds a lock).
+#
+# The sandbox is the hard rule, enforced by the OS: the whole filesystem is read-only to this job except
+# readmodel/ (where readmodel/audio/ lives). The vault and ~/.hermes are only read. The one network
+# destination is the LAN TTS host; speak.py refuses any other address itself (a private or loopback
+# address only, no redirects) -- the unit does not repeat that with IPAddressAllow because user units
+# cannot reliably load the cgroup BPF filter.
+
+[Unit]
+Description=lifeos debrief voicing: local TTS -> readmodel/audio/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/speak.py
+TimeoutStartSec=45min
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# The LAN TTS host over HTTP, plus DNS and ffmpeg's own sockets.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

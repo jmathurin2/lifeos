@@ -1,0 +1,19 @@
+# lifeos-proposals.timer — generate weekly proposals, Mondays at 04:20 local (W-62).
+#
+# Why Monday 04:20: after Sunday/Monday's 03:40 friction pass (`lifeos-friction.timer`) has finished writing
+# readmodel/friction.db, well before the 05:30 nightly brief (`lifeos-nightly.timer`), and clear of the 15-minute
+# ticks (:02 asks, :05 answers, :07 refresh, :12 speak).
+#
+# Persistent=true: if the box was off at Monday 04:20, run at the next boot instead of skipping the week.
+
+[Unit]
+Description=lifeos weekly proposals, Mondays at 04:20
+
+[Timer]
+OnCalendar=Mon *-*-* 04:20:00
+Persistent=true
+AccuracySec=1min
+Unit=lifeos-proposals.service
+
+[Install]
+WantedBy=timers.target

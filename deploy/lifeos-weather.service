@@ -1,0 +1,48 @@
+# lifeos-weather.service — systemd USER unit that takes one open-meteo snapshot.
+#
+# INSTALLED since 2026-11-11 at ~/.config/systemd/user/lifeos-weather.service,
+# driven by lifeos-weather.timer. Edit this file, then:
+#   cp deploy/lifeos-weather.service deploy/lifeos-weather.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-weather.timer
+# (This file is the source of truth; the installed copy is a copy of it.)
+#
+# Why a timer and not a Hermes cron job: this repo already ships a systemd user
+# unit for the API, and readmodel/weather.db is this repo's own disposable
+# snapshot — unlike ~/.hermes/profiles/*/cron/jobs.json, which is Hermes' file.
+# Nothing here touches an upstream store (AGENTS.md rule 1): the collector only
+# WRITES readmodel/weather.db and only READS api.open-meteo.com.
+#
+# The location is not guessed. LIFEOS_LAT/LIFEOS_LON come from
+# ~/.config/lifeos/env (mode 0600, outside the repo — AGENTS.md rule 2). With
+# them unset the script refuses (exit 2) and writes nothing, which is the correct
+# failure: /weather then says "not reported", never a temperature for a place
+# nobody declared.
+
+[Unit]
+Description=lifeos weather snapshot (open-meteo -> readmodel/weather.db)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/weather.py
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+# The snapshot is the one file this job writes. Nothing else in the repo is
+# written, and no upstream store is opened at all.
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# HTTPS to open-meteo, plus DNS.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

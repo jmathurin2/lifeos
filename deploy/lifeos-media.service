@@ -1,0 +1,35 @@
+# lifeos-media.service — systemd USER unit: curate trusted 5-pillar Watch & Listen shelf (W-103).
+#
+# Source of truth in repo; install to ~/.config/systemd/user/ and enable lifeos-media.timer:
+#   cp deploy/lifeos-media.service deploy/lifeos-media.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-media.timer
+# Run once by hand:  systemctl --user start lifeos-media.service
+# Check status:      cat readmodel/media/media.status
+
+[Unit]
+Description=lifeos curated 5-pillar Watch & Listen refresh (YouTube + Podcasts + Nightly Discovery + Bedtime pre-warm)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/media.py --curate --auto-discover
+TimeoutStartSec=10min
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+MemoryMax=1G
+# HTTPS to youtube.com/itunes RSS/downloads, loopback Engage (:8899), and LAN vLLM (:30000).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

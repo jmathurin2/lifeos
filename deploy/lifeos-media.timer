@@ -1,0 +1,14 @@
+[Unit]
+Description=Refresh lifeos Watch & Listen shelf (nightly discovery, daytime refresh & pre-bed warm)
+
+[Timer]
+OnCalendar=*-*-* 03:45:00
+OnCalendar=*-*-* 07,11,15,19:18:00
+OnCalendar=*-*-* 20:30:00
+Persistent=true
+RandomizedDelaySec=2m
+AccuracySec=1min
+Unit=lifeos-media.service
+
+[Install]
+WantedBy=timers.target

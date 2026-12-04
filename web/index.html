@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="lifeos">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#15161A">
+<title>lifeos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="tokens.css?v=w103">
+</head>
+<body>
+  <div id="app-root" class="app-shell">
+    <header id="app-header" class="app-header">
+      <div class="app-header__titles">
+        <h1 id="screen-title" class="t1">Queue</h1>
+        <p id="screen-sub" class="sub">loading…</p>
+      </div>
+      <button id="settings-open" class="icon-btn" type="button" aria-label="Settings" aria-haspopup="dialog">⋯</button>
+    </header>
+
+    <main id="app-main" class="app-main" role="main" aria-live="polite">
+      <noscript><p class="state state--note">This overlay needs JavaScript. It has no build step and no CDN; everything is served from the box.</p></noscript>
+    </main>
+
+    <div id="mini-player" class="mini-player" role="region" aria-label="Now playing" hidden></div>
+    <div id="prep-dock" class="mini-player mini-player--prep" role="region" aria-label="Prep status" hidden></div>
+
+    <nav id="app-tabs" class="tabbar" role="tablist" aria-label="Sections"></nav>
+
+    <div id="sheet-scrim" class="sheet-scrim" hidden></div>
+    <section id="settings-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+      <div class="sheet__grip" aria-hidden="true"></div>
+      <h2 id="sheet-title" class="t3">Settings</h2>
+      <div id="sheet-body" class="sheet__body"></div>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="assertive" hidden></div>
+  </div>
+  <script src="app.js?v=w103"></script>
+</body>
+</html>

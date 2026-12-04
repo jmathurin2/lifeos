@@ -1,0 +1,65 @@
+[
+  {
+    "channel_id": "UCVfwlh9XpX2Y_tQfjeln9QA",
+    "handle": "@bibleproject",
+    "title": "BibleProject",
+    "pillar": "faith_people",
+    "note": "Visual biblical theology and scripture study"
+  },
+  {
+    "channel_id": "UCnT1R08f7FHLab3nB4f0AGQ",
+    "handle": "@TheGottmanInstitute",
+    "title": "The Gottman Institute",
+    "pillar": "faith_people",
+    "note": "Research-backed marriage and family relationship habits"
+  },
+  {
+    "channel_id": "UC68TLK0mAEzUyHx5x5k-S1Q",
+    "handle": "@JeffNippard",
+    "title": "Jeff Nippard",
+    "pillar": "health",
+    "note": "Evidence-based strength training and nutrition"
+  },
+  {
+    "channel_id": "UCM2ra7Od2jliHB9TLPKt76w",
+    "handle": "@MovementbyDavid",
+    "title": "MovementbyDavid",
+    "pillar": "health",
+    "note": "Practical mobility and physical longevity"
+  },
+  {
+    "channel_id": "UCPbwhExawYrn9xxI21TFfyw",
+    "handle": "@pragmaticengineer",
+    "title": "The Pragmatic Engineer",
+    "pillar": "career",
+    "note": "Software engineering leadership and career craft"
+  },
+  {
+    "channel_id": "UCI4xp8qHD1MDErkqxb1dPbA",
+    "handle": "@innerFrench",
+    "title": "innerFrench",
+    "pillar": "creative_learning",
+    "note": "Comprehensible French input for intermediate listening"
+  },
+  {
+    "channel_id": "UCRDDHLvQb8HjE2r7_ZuNtWA",
+    "handle": "@SignalsMusicStudio",
+    "title": "Signals Music Studio",
+    "pillar": "creative_learning",
+    "note": "Practical songwriting, theory, and guitar creativity"
+  },
+  {
+    "channel_id": "UCR-DXc1voovS8nhAvccRZhg",
+    "handle": "@JeffGeerling",
+    "title": "Jeff Geerling",
+    "pillar": "life_ops",
+    "note": "Self-hosting, Linux, and homelab infrastructure"
+  },
+  {
+    "channel_id": "UCFCEuCsyWP0YkP3CZ3Mr01Q",
+    "handle": "@ThePlainBagel",
+    "title": "The Plain Bagel",
+    "pillar": "life_ops",
+    "note": "Calm personal finance and household money fundamentals"
+  }
+]

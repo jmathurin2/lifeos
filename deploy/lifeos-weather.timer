@@ -1,0 +1,31 @@
+# lifeos-weather.timer — take a weather snapshot every 20 minutes.
+#
+# INSTALLED since 2026-11-11 (see lifeos-weather.service for the install steps).
+#
+# Cadence reasoning:
+#   * open-meteo "current" changes on a ~15 min model step; 20 min never skips a
+#     step and stays far inside open-meteo's free-tier limits.
+#   * The API calls a snapshot STALE after 3 h (WEATHER_STALE_AFTER_SECONDS), so
+#     a few missed runs still render as a number with an honest "stale snapshot"
+#     caption; only a 3 h outage drops the module to that state.
+#   * OnUnitActiveSec (not OnCalendar) keeps the spacing after each run, so a
+#     slow fetch does not stack runs; Persistent is meaningless for a monotonic
+#     timer, so it is absent on purpose.
+#
+# Failure semantics: the script exits non-zero on a network error, and systemd
+# records a failed unit (visible in `systemctl --user status lifeos-weather`).
+# /weather does NOT go blank on a failure — it keeps the last row and ages it,
+# which is why staleness is a caption and not an error state.
+
+[Unit]
+Description=lifeos weather snapshot every 20 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=20min
+RandomizedDelaySec=30
+AccuracySec=30s
+Unit=lifeos-weather.service
+
+[Install]
+WantedBy=timers.target

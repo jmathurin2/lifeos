@@ -1,0 +1,19 @@
+# lifeos-apply.timer — execute settled Tier-1 approved proposals every 15 minutes at :09, :24, :39, :54 (W-90).
+#
+# NOT INSTALLED BY DEFAULT (see lifeos-apply.service for install / disable steps).
+#
+# Why :09/15: stays clear of :02 (asks), :05 (answers), :07 (rebuild), and :12 (speak).
+# Combined with the 10-minute undo window, an approved Tier-1 proposal applies within 10–25 minutes;
+# a run with nothing settled costs only read-only checks and touches nothing.
+
+[Unit]
+Description=lifeos Tier-1 proposal applier, every 15 minutes at :09
+
+[Timer]
+OnCalendar=*:09/15
+Persistent=true
+AccuracySec=30s
+Unit=lifeos-apply.service
+
+[Install]
+WantedBy=timers.target

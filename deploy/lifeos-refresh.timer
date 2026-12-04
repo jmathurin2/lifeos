@@ -1,0 +1,27 @@
+# lifeos-refresh.timer — rebuild the read model every 15 minutes, at :07 :22 :37 :52.
+#
+# INSTALLED since 2026-11-14 11:51 CST (see lifeos-refresh.service for the install steps and how to turn it off).
+#
+# Why *:07/15: it never lands on the 05:30 nightly run (:07 :22 :37 :52 -- no :30), and it
+# stays clear of the mail fetch at :50. (If a tick ever does overlap the nightly build, the
+# nightly unit waits for it; see LIFEOS_BUILD_LOCK_WAIT in lifeos-nightly.service.)
+# Cost, measured 2026-11-14: ~8 s of CPU and one ~56 MB file written per build, about 5.4 GB
+# of disk writes a day. `*:07/30` halves it if that is unwelcome.
+#
+# No Persistent=: a tick missed while the box was off or asleep is simply skipped. The next
+# tick is at most 15 minutes away, and a catch-up run at boot would only repeat what that
+# tick does. (Contrast the nightly timer, whose missed morning must be late, not absent.)
+#
+# Failure semantics: nothing retries; the next tick is the retry. A failed run is a failed
+# unit (`systemctl --user status lifeos-refresh`) and the served read model is untouched.
+
+[Unit]
+Description=lifeos read-model refresh, every 15 minutes at :07
+
+[Timer]
+OnCalendar=*:07/15
+AccuracySec=30s
+Unit=lifeos-refresh.service
+
+[Install]
+WantedBy=timers.target

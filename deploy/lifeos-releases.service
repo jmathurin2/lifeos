@@ -1,0 +1,55 @@
+# lifeos-releases.service — systemd USER unit: fetch the public release notes of the upstream Hermes repository (W-60).
+#
+# NOT INSTALLED. The orchestrator installs it (D-13 yes, 2026-11-16; this file is the source of truth, the installed
+# copy is a copy of it):
+#   cp deploy/lifeos-releases.service deploy/lifeos-releases.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-releases.timer
+# Run it once by hand:  systemctl --user start lifeos-releases.service
+# Read the last run:    journalctl --user -u lifeos-releases -n 20   and   cat readmodel/releases.status
+# Turn it off:          systemctl --user disable --now lifeos-releases.timer
+#
+# What it does: asks https://api.github.com/repos/<owner>/<repo>/releases (public, unauthenticated) for the STABLE
+# releases newer than the installed Hermes tag and keeps their notes in readmodel/releases.json. The repository is
+# the installed tree's own git remote, the installed version its `git describe`. capabilities.py reads that cache
+# (never the network) and the local model splits the notes into "things you could turn on".
+#
+# Privacy: the request carries the repository's name and nothing from this box -- URL, a generic
+# `User-Agent: lifeos-release-check` and `Accept`. No user name, email, hostname or token. The unit does NOT load
+# ~/.config/lifeos/env (no EnvironmentFile on purpose: this job needs no credential, so it is given none), and
+# the code never opens an .env.
+#
+# Failure semantics: an outage (no network, an HTTP error, rate limit, an answer that is not the release list,
+# an empty list) leaves readmodel/releases.json exactly as it was, writes readmodel/releases.status saying so and
+# exits 3 (a failed unit you can see with `systemctl --user --failed`). The next day's tick is the retry.
+#   exit 0 ok (including "installed is the latest") - 2 bad arguments - 3 the fetch failed - 4 the installed
+#   version or repository could not be read - 5 filesystem problem.
+#
+# The sandbox is enforced by the OS: the whole filesystem is read-only to this job except readmodel/ (the cache
+# and the status). ~/.hermes is read (git remote, git describe) and never written.
+
+[Unit]
+Description=lifeos upstream Hermes release notes: GitHub -> readmodel/releases.json
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/releases.py
+TimeoutStartSec=3min
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# HTTPS to api.github.com, plus DNS.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

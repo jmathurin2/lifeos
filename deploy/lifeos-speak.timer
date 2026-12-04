@@ -1,0 +1,27 @@
+# lifeos-speak.timer — voice any debrief that has no audio, every 15 minutes at :12, :27, :42, :57.
+#
+# NOT INSTALLED (see lifeos-speak.service for the install steps and how to turn it off).
+#
+# Why :12/15: lifeos-refresh.timer rebuilds the read model at :07, :22, :37, :52. A voicing run that
+# starts five minutes AFTER a rebuild lands its audio (the lane takes about a minute per catch-up,
+# plus a ~45 s restart) in time for the NEXT rebuild, ten minutes later. Starting at :07 would race the
+# rebuild's read of readmodel/audio/ for no gain, and the two jobs would compete for the box.
+#
+# Why every 15 minutes and not once a day: the catch-ups land at ~14:55 (afternoon) and, from W-47,
+# ~20:00 (evening), and the owner wants to press play soon after the text appears. The runs that find
+# nothing to do cost a vault scan and no network call at all.
+#
+# Persistent=true: if the box was off at a tick, run at the next boot instead of waiting a quarter hour.
+# Failure semantics: nothing retries inside a run; the next tick is the retry.
+
+[Unit]
+Description=lifeos debrief voicing, every 15 minutes at :12
+
+[Timer]
+OnCalendar=*:12/15
+Persistent=true
+AccuracySec=30s
+Unit=lifeos-speak.service
+
+[Install]
+WantedBy=timers.target

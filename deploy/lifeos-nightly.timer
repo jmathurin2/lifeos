@@ -1,0 +1,27 @@
+# lifeos-nightly.timer — rebuild the read model and write the brief at 05:30 local.
+#
+# INSTALLED since 2026-11-13 (see lifeos-nightly.service for the install steps).
+#
+# Why 05:30 (readmodel/README.md §8.1): Hermes' eventlog ingest runs at :20 of every
+# second hour, so the last overnight write is 04:20, and SMS sync runs every 15 min.
+# 05:30 is after that write and before a morning reader.
+#
+# Persistent=true: if the box was off or asleep at 05:30, the run happens at the next
+# boot instead of being skipped — a missed morning should be late, not absent.
+# OnCalendar is local time (America/Chicago on this box), which is what "morning" means.
+#
+# Failure semantics: a failed run is a failed unit (`systemctl --user status
+# lifeos-nightly`), the served read model is untouched, and a failed brief is a row the
+# Infra tab renders as OUR RUN FAILED. Nothing here retries: tomorrow's run is the retry.
+
+[Unit]
+Description=lifeos nightly rebuild + brief at 05:30
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+Persistent=true
+AccuracySec=1min
+Unit=lifeos-nightly.service
+
+[Install]
+WantedBy=timers.target

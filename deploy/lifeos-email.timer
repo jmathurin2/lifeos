@@ -1,0 +1,29 @@
+# lifeos-email.timer — fetch mail into readmodel/email.db once an hour.
+#
+# INSTALLED since 2026-11-14 (see lifeos-email.service for the install steps and for how
+# to turn it off).
+#
+# Why hourly, at :50:
+#   * mail is not a live feed here and never was (it used to arrive once a day, with the
+#     05:30 rebuild); an hour is the period readmodel/import_email_cache.py declares
+#     (FETCH_PERIOD_SECONDS — keep the two in step), and a fetch older than TWICE that is
+#     what a rebuild reports as a dead feed.
+#   * :50 lands the fetch before the rebuild that follows it and well clear of the 05:30
+#     nightly run, so the morning brief is written over mail fetched at 04:50.
+#
+# Persistent=true: if the box was off at :50, fetch at the next boot instead of waiting
+# for the next hour.
+#
+# Failure semantics: nothing retries; the next hour is the retry. See the service file.
+
+[Unit]
+Description=lifeos mail fetch, hourly at :50
+
+[Timer]
+OnCalendar=*:50:00
+Persistent=true
+AccuracySec=1min
+Unit=lifeos-email.service
+
+[Install]
+WantedBy=timers.target

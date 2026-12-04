@@ -1,0 +1,48 @@
+# lifeos-apply.service — systemd USER unit: Tier-1 deterministic proposal applier (W-90, ADR 0003).
+#
+# NOT INSTALLED BY DEFAULT. Owner approves installing after merge:
+#   cp deploy/lifeos-apply.service deploy/lifeos-apply.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-apply.timer
+# Run once by hand:     systemctl --user start lifeos-apply.service
+# Read the last run:    journalctl --user -u lifeos-apply -n 40     (counts & ids only, never text)
+# Turn it off:          systemctl --user disable --now lifeos-apply.timer
+#
+# Why it exists: approved Tier-1 proposals (safe boolean leaves in config.yaml and bundled skills)
+# apply deterministically after the 10-minute undo window, with timestamped backup, gateway reload
+# via `systemctl --user restart hermes-gateway-personal.service`, capabilities verification, and
+# automatic rollback on any failure. Complex proposals (Tier 2, W-91) are queued as zero-PII cards
+# on loopback Kaneo (`http://127.0.0.1:5174/mcp`) for execution by a capable coding harness.
+#
+# Security boundary: ZERO LLM calls, strict loopback-only HTTP for Tier-2 Kaneo MCP (enforced in
+# Python with no redirects; Tier 1 touches zero network), and OS-enforced read-only isolation over
+# `.env`, `cron/`, `SOUL.md`, `state.db`, `sessions/`, `memories/`, and all other profiles.
+#
+# Exit codes: 0 ok · 2 bad arguments · 3 apply/rollback/kaneo failure · 4 source unreadable · 5 filesystem.
+
+[Unit]
+Description=lifeos proposal applier (Tier-1 personal profile + Tier-2 loopback Kaneo queue)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/apply_proposals.py
+TimeoutStartSec=3min
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel /home/user/.hermes/profiles/personal
+InaccessiblePaths=-/home/user/.hermes/profiles/personal/.env
+ReadOnlyPaths=-/home/user/.hermes/profiles/personal/cron -/home/user/.hermes/profiles/personal/SOUL.md -/home/user/.hermes/profiles/personal/state.db -/home/user/.hermes/profiles/personal/sessions -/home/user/.hermes/profiles/personal/memories
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# User systemd D-Bus reload (AF_UNIX) + loopback Kaneo MCP on 127.0.0.1:5174 (Python refuses non-loopback).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

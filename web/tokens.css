@@ -1,0 +1,3520 @@
+/* =============================================================================
+   tokens.css — the visual contract, as CSS custom properties.
+
+   Design architecture for the overlay PWA:
+
+   1. COLOUR & SURFACE. Dark-glass surface hierarchy (`docs/16` §6) built from CSS
+      custom properties so palette tokens stay separate from layout.
+   2. COMPOSITION. Immersive daily brief layout: full-bleed atmospheric background
+      with a soft vignette, translucent surfaces, generous radii, one large serif
+      greeting, a small date-meta line, a counts grid, long-form reading type,
+      and a pinned player bar.
+
+   Typography uses OFL-licensed local web fonts served from `web/fonts/` with zero CDN
+   or runtime network calls: Inter (UI), Hedvig Letters Serif (display greeting and
+   long-form reading), and Space Mono (monospaced figures).
+
+   Rules for anyone editing the UI:
+     * No colour literal anywhere except this file. app.js reads `--c-*` from here.
+     * No px literal in app.js layout maths. Gap/space come from --sp-*.
+     * The old rule "type is the recovered 13–24 scale only" was too small: in the
+       recovered screens the greeting is the largest element on the display. UI copy
+       stays in 13–24; the display line is `--fs-display`.
+     * Depth comes from translucency, blur and the background showing through — not
+       from a visible border grid.
+     * Every composition assertion in check_web.py was planted before it was made,
+       so a passing run means the guard can fail.
+     ============================================================================ */
+
+/* --- the app's own typefaces, self-hosted ---------------------------------- */
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/inter-var.woff2") format("woff2");
+  /* One variable file, not four static ones: the four css2 downloads came back
+     byte-identical (sha256 3100e775…), so four @font-face rules over four copies
+     would have shipped 193 KiB of duplicates for one typeface. */
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hedvig Letters Serif";
+  src: url("fonts/hedvig-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Mono";
+  src: url("fonts/spacemono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* --- type (OFL local fonts served from web/fonts/) --------------------- */
+  --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Hedvig Letters Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --fs-display: clamp(2.35rem, 11vw, 3.4rem);   /* the greeting, not a heading */
+  --lh-display: 1.06;
+
+  /* --- background wash (composition recovered 2026-11-04) ------------------
+     The reference screens are lit fields — dawn amber, daylight teal/green, dusk
+     violet, night deep green — never a flat slab. These are derived from the
+     recovered accent hue family so the wash can never drift into a different
+     brand. The wash stays keyed to TIME even though `/weather` now exists: a single
+     snapshot is one row, and repainting the whole page from it would claim an ambience
+     the collector cannot verify. Weather is a module with its own caption; the field is
+     the hour of the day. */
+  /* Tuned against the recovered screens on 2026-11-04: the first pass used 0.30/0.14
+     and rendered as a near-black slab — the reference's field is unmistakably lit, so a
+     wash you cannot see is not the composition it claims to reproduce. */
+  /* Atmospheric hero field: smoothly lit radial gradients and subtle time-of-day
+     tonal washes — never a flat dark slab and never a harsh pinstripe pattern. */
+  --field-green: rgba(91, 117, 87, 0.28);
+  --greet-tint: #e4efe0;
+  --wash-lit: rgba(110, 152, 168, 0.52);    /* smooth upper ambient glow */
+  --wash-warm: rgba(176, 126, 78, 0.42);    /* warm horizon wash */
+  --wash-deep: rgba(46, 68, 88, 0.44);      /* mid-canvas atmospheric depth */
+  --wash-c: rgba(10, 12, 16, 0.78);         /* bottom grounding vignette */
+
+  /* --- surface (recovered + refined glass) -------------------------------- */
+  --surface:        #15161A;   /* base, under the background wash */
+  --surface-raised: rgba(255, 255, 255, 0.065);  /* cards, sheet: translucent */
+  --surface-solid:  #17181C;   /* only where translucency would set text on an image */
+  --border:         rgba(255, 255, 255, 0.10);   /* soft edge, not a hairline grid */
+  --hairline:       rgba(255, 255, 255, 0.08);
+  --glass-line:     rgba(255, 255, 255, 0.14);   /* specular glass edge */
+  --glass-top:      inset 0 1px 0 rgba(255, 255, 255, 0.13);
+  --radius-card: 24px;         /* recovered imagery: generous and consistent */
+  --radius-pill: 999px;        /* play control, player bar, chips */
+  --blur-surface: blur(18px) saturate(120%);
+  --shadow-surface: 0 18px 48px rgba(0, 0, 0, 0.40);
+  --pill-bg:        #F2F3F6;   /* tactile off-white primary pill (Join/Pause/Generate) */
+  --pill-ink:       #14161B;   /* crisp dark ink on off-white pills */
+  --ink-action:     #E9F0F6;   /* luminous monochrome link/action text */
+
+  /* --- text (recovered) -------------------------------------------------- */
+  --text:           #F3F4F8;
+
+  /* --- accent (recovered) ------------------------------------------------ */
+  --accent:         #0a7ea4;   /* recovered. Used sparingly for semantic progress/focus;
+                                  editorial links use luminous monochrome --ink-action. */
+
+  /* --- derived, same hue family; deliberately muted -----------------------
+     These are NOT from the recovery. They exist so the honesty layer has a
+     vocabulary that does not rely on colour alone (see the shape rules in the
+     classes: partial = dashed edge, dead = dotted edge + UNKNOWN wordmark). */
+  --text-dim:       rgba(243, 244, 248, 0.68);   /* secondary 600/500 tier */
+  --text-faint:     rgba(243, 244, 248, 0.58);   /* tertiary / meta. Clears 4.5 floor. */
+  --accent-ink:     #e7f4f9;                     /* text on accent */
+  --accent-ghost:   rgba(232, 240, 248, 0.11);   /* soft neutral glass wash for chips */
+  --accent-ghost-answer:                         /* W-70: luminous frosted-glass answer chips.
+                                                    Clears the 1.5x lighter-than-#1B1D22 pin and
+                                                    the 4.5:1 label floor while matching the overlay's
+                                                    calm monochrome glass aesthetic. */
+                    rgba(222, 232, 244, 0.19);
+  --accent-text:    #DCEAF2;                     /* luminous mist-tinted accent text (>11:1) */
+  --accent-line:    rgba(222, 236, 246, 0.28);
+
+  --warn:           #D59B32;                     /* imported from the recovered palette */
+  --warn-ink:       #1A1405;
+  --warn-ghost:     rgba(213, 155, 50, 0.12);
+  --warn-line:      rgba(213, 155, 50, 0.45);
+
+  --unknown:        #C9C9C9;                     /* lifted from the recovered #B9B9B9:
+                                                    at 13px that measured 3.6:1 on #15161A
+                                                    (below the 4.5 body floor). #C9C9C9 clears
+                                                    it and stays a neutral grey — UNKNOWN is a
+                                                    fact about our collector, not a warning. */
+  --unknown-ghost:  rgba(201, 201, 201, 0.07);
+  --unknown-line:   rgba(201, 201, 201, 0.38);
+
+  --danger:         #D9534F;
+  --danger-ghost:   rgba(217, 83, 79, 0.13);
+
+  /* --- W-94 (PRJ-16): 5 muted dark-glass life-goal pillar tones (>= 4.5:1) --- */
+  --pillar-faith:        #DFC08F;   /* warm muted sand-gold */
+  --pillar-health:       #87CCB0;   /* calm sage */
+  --pillar-career:       #94C0E0;   /* slate-mist blue */
+  --pillar-creative:     #C5ADE3;   /* soft lavender */
+  --pillar-ops:          #BCC6D4;   /* quiet cool pewter */
+  --pillar-unclassified: #C9C9C9;   /* neutral grey */
+  --pillar-wash:         rgba(255, 255, 255, 0.08);
+  --pillar-wash-on:      rgba(222, 232, 244, 0.20);
+
+  /* --- type scale (recovered: 13 14 15 16 17 20 24, line-height 18–30) --- */
+  --fs-1: 13px;  --lh-1: 18px;   /* meta, chip, tab label                  */
+  --fs-2: 14px;  --lh-2: 20px;   /* body, secondary                        */
+  --fs-3: 15px;  --lh-3: 21px;   /* card title                             */
+  --fs-4: 16px;  --lh-4: 22px;
+  --fs-5: 17px;  --lh-5: 24px;   /* section head                           */
+  --fs-6: 20px;  --lh-6: 26px;   /* card headline                          */
+  --fs-7: 24px;  --lh-7: 30px;   /* screen title / hero number             */
+
+  /* weights: 700 headline, 600/500 secondary (recovered) */
+  --fw-head:   700;
+  --fw-strong: 600;
+  --fw-body:   500;
+  --fw-mono:   600;
+
+  /* --- spacing (recovered: 10 12 14 16 20 24) ---------------------------- */
+  --sp-1: 10px;
+  --sp-2: 12px;
+  --sp-3: 14px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+
+  /* --- radii / motion ---------------------------------------------------- */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+  --dur: 160ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+  /* --- layout ------------------------------------------------------------
+     The shell is a portrait-locked phone column, centred on anything wider. */
+  --col-max: 520px;
+  --tabbar-h: 64px;
+  /* Fix #4b — height of the fade above the tab bar. One token, because BOTH the
+     gradient and the scroll reserve below are sized from it; if they are set
+     independently, a line of type can come to rest in the middle of the fade, which
+     reads as a rendering glitch rather than as a mask. */
+  --scrim-h: 72px;
+  /* The header's real height: safe-top + sp-3 + t1 line + sub margin + sub line + sp-2.
+     It was 60px while the flex item was allowed to shrink, so Queue/Timeline/Infra
+     clipped the last 6px of the subtitle under the first section (measured 2026-11-05:
+     header 60px, scrollHeight 66px, app-main at y=60). Keep this in sync with the
+     header's padding and the two line boxes. `--safe-t` is declared below; custom
+     properties resolve at use time, so the forward reference is intentional. */
+  --header-h: calc(var(--safe-t) + var(--sp-3) + var(--lh-7) + 2px + var(--lh-2) + var(--sp-2));
+
+  /* --- safe areas --------------------------------------------------------
+     Tailscale Serve + a phone browser give real env() insets; the fallbacks
+     keep the desktop preview sane. */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+
+  /* One-handed reach: everything you must touch lives in the bottom third.
+     The tab bar and the card action row both sit inside this band. */
+  --thumb-band: 38vh;
+}
+
+/* ===========================================================================
+   Reset, minimal. No framework, no build step, no CDN.
+   ======================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;          /* the shell is a fixed viewport, not a growing document */
+  /* Full-bleed smooth atmospheric light field, keyed by time of day (app.js sets
+     data-tod on <html>). Soft organic radial glows — no harsh lines or flat slab. */
+  background:
+    radial-gradient(125% 70% at 78% 4%, var(--wash-lit) 0%, rgba(0, 0, 0, 0) 62%),
+    radial-gradient(115% 75% at 18% 36%, var(--wash-warm) 0%, rgba(0, 0, 0, 0) 66%),
+    radial-gradient(135% 80% at 55% 68%, var(--wash-deep) 0%, rgba(0, 0, 0, 0) 70%),
+    radial-gradient(145% 85% at 50% 115%, var(--wash-c) 0%, transparent 64%),
+    var(--surface);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* the app owns scrolling per-pane; the document itself never rubber-bands */
+  overscroll-behavior-y: none;
+}
+
+body { height: 100dvh; overflow: hidden; }
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+h1, h2, h3, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* type roles */
+.t1 { font-size: var(--fs-7); line-height: var(--lh-7); font-weight: var(--fw-head); letter-spacing: -0.01em; }
+.t2 { font-size: var(--fs-6); line-height: var(--lh-6); font-weight: var(--fw-head); letter-spacing: -0.01em; }
+.t3 { font-size: var(--fs-5); line-height: var(--lh-5); font-weight: var(--fw-head); }
+.t4 { font-size: var(--fs-3); line-height: var(--lh-3); font-weight: var(--fw-strong); }
+.sub  { font-size: var(--fs-2); line-height: var(--lh-2); font-weight: var(--fw-body); color: var(--text-dim); }
+.meta { font-size: var(--fs-1); line-height: var(--lh-1); font-weight: var(--fw-body); color: var(--text-faint); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+  * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* ===========================================================================
+   Layout — a phone column. Portrait-locked mobile layout, so
+   the shell is one column at every width, centred, with the queue's cards in
+   the lower half where a thumb actually is.
+   ======================================================================== */
+
+.app-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: var(--col-max);
+  margin: 0 auto;
+  /* Exactly one screen tall. If this is min-height instead, the page grows and the
+     tab bar (position: fixed) detaches from the content's thumb band — measured at
+     390x844: the first card started at y=742, i.e. below the fold. */
+  height: 100dvh;
+  overflow: hidden;
+  padding-left: var(--safe-l);
+  padding-right: var(--safe-r);
+  /* No background here. This element is `position: relative` and one screen tall, so an
+     opaque fill on it covers the lit field on html/body AND the sun disc — measured
+     2026-11-04: every pixel under #app-root sampled flat rgb(21,22,26) while the field
+     behind it was lit. The field belongs to the page; the shell is a window into it. */
+  background: transparent;
+}
+
+/* On a wide screen, keep the phone column and let the page behind it be neutral. */
+@media (min-width: 560px) {
+  body { background: #0E0F12; }
+  .app-shell {
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: calc(var(--safe-t) + var(--sp-3)) var(--sp-4) var(--sp-2);
+  /* Soft atmospheric top veil rather than a heavy dark bar, so the light field breathes. */
+  background: linear-gradient(rgba(16, 18, 22, 0.72) 52%, rgba(16, 18, 22, 0));
+  flex: 0 0 auto;
+  min-height: var(--header-h);
+}
+
+.app-header__titles { min-width: 0; }
+/* Reserve the subtitle line even on Today, where the copy is empty. Without it the
+     header is 20px shorter there and every tab switch moves the content. */
+#screen-sub { margin-top: 2px; min-height: var(--lh-2); }
+
+.icon-btn {
+  flex: 0 0 auto;
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+  box-shadow: var(--glass-top);
+  color: var(--text);
+  font-size: var(--fs-5);
+  line-height: 1;
+  transition: background var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.icon-btn:active { background: rgba(255, 255, 255, 0.16); transform: scale(0.96); }
+
+.app-main {
+  flex: 1 1 auto;
+  min-height: 0;          /* without this a flex child refuses to shrink and scroll */
+  overflow-y: auto;
+  /* Reserve space for the floating dock + smooth bottom veil so no line rests in the fade. */
+  scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--scrim-h) + var(--sp-2));
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding: 0 var(--sp-4) calc(var(--tabbar-h) + var(--safe-b) + var(--scrim-h) + var(--sp-5));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.app-shell.has-mini .app-main {
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--scrim-h) + 74px);
+}
+
+/* Smooth bottom scrim across the full phone column behind the floating glass dock,
+   burying scrolled text cleanly before it reaches the dock (assert_no_text_in_fade). */
+.app-shell::after {
+  content: "";
+  position: fixed;
+  z-index: 25;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: 100%;
+  max-width: var(--col-max);
+  height: calc(var(--tabbar-h) + var(--safe-b) + var(--scrim-h));
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    var(--surface) 0%,
+    var(--surface) 58%,
+    rgba(21, 22, 26, 0.90) 78%,
+    rgba(21, 22, 26, 0) 100%
+  );
+}
+
+/* --- floating frosted-glass capsule dock -------------------------------- */
+
+.tabbar {
+  position: fixed;
+  z-index: 30;
+  bottom: calc(var(--safe-b) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - var(--sp-6) * 2), 300px);
+  height: 54px;
+  padding: 4px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  align-items: center;
+  border-radius: var(--r-pill);
+  background: rgba(28, 31, 38, 0.86);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-top), 0 14px 36px rgba(0, 0, 0, 0.52);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 100%;
+  min-height: 44px;                 /* one-handed target */
+  border-radius: var(--r-pill);
+  color: var(--text-faint);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.tab__icon { display: grid; place-items: center; }
+.tab[aria-selected="true"] {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.tab__badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  font-weight: var(--fw-head);
+}
+.tab__badge[hidden] { display: none; }
+.tab__badge:empty { display: none; }
+
+/* --- persistent floating mini-player (shown when listening away from Debrief) --- */
+
+.mini-player {
+  position: fixed;
+  z-index: 32;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--safe-b) + 74px);
+  width: min(calc(100% - var(--sp-4) * 2), calc(var(--col-max) - var(--sp-4) * 2));
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--r-pill);
+  background: rgba(30, 34, 42, 0.90);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-top), 0 14px 36px rgba(0, 0, 0, 0.50);
+}
+.mini-player[hidden] { display: none; }
+.mini-player__go {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+  gap: 1px;
+}
+.mini-player__title {
+  font-size: var(--fs-2);
+  line-height: 1.2;
+  font-weight: var(--fw-strong);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-player__sub {
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-player__btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+}
+.mini-player__close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--text-dim);
+}
+.mini-player__close:active { background: rgba(255, 255, 255, 0.10); }
+
+/* ===========================================================================
+   Chips — the status vocabulary. Colour is never the only carrier: every
+   state also changes shape (solid / dashed / dotted) or carries a word.
+   ======================================================================== */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.chip--ok         { color: var(--text); border-color: var(--border); }
+.chip--partial    { color: var(--warn); border: 1px dashed var(--warn-line); background: var(--warn-ghost); }
+.chip--dead,
+.chip--none       { color: var(--unknown); border: 1px dotted var(--unknown-line); background: var(--unknown-ghost); }
+.chip--unknown    { color: var(--unknown); border: 1px dotted var(--unknown-line); }
+.chip--broke      { color: var(--danger); border: 1px solid var(--danger); background: var(--danger-ghost); }
+.chip--experimental { color: var(--accent-text); border: 1px dashed var(--accent-line); background: var(--accent-ghost); }
+.chip--conflict   { color: var(--accent-text); border-color: var(--accent-line); background: var(--accent-ghost); }
+.chip--source     { color: var(--text-dim); text-transform: lowercase; }
+.chip--kindspec   { color: var(--text-faint); border-style: none; padding-left: 0;
+                    white-space: normal; overflow-wrap: anywhere; max-width: 100%; min-width: 0; }
+.chip--addr       { color: var(--text-faint); }
+.chip--ghost      { color: var(--text-faint); border-color: transparent; padding-left: 0; padding-right: 0; }
+.chip--coin       { color: var(--unknown); border: 1px dotted var(--unknown-line); background: var(--unknown-ghost); }
+
+.band {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: var(--fw-head);
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+.band--now   { color: var(--text); }
+.band--today { color: var(--text-dim); }
+
+/* ===========================================================================
+   The notes strip — renders on every screen. This is requirement #1.
+   ok:      plain hairline row, collapsed weight
+   partial: dashed left edge + PARTIAL chip + the note text
+   dead:    dotted left edge + DEAD chip + an explicit UNKNOWN window word
+   ======================================================================== */
+
+.notes {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  padding: var(--sp-2) var(--sp-3);
+}
+
+/* One raised-surface recipe: the same faint milk and the same blur on every working
+   surface. A translucent plate without a blur lets the lit field read *through* it
+   crisply, so the card looks like a sticker; the large Today panels already blurred,
+   the Queue/Timeline/Infra cards and the notes strip did not. Status variants below
+   change hue, never the depth recipe. The tab bar and hour headers stay opaque because
+   content scrolls under them (see the surface tokens). */
+.notes, .card, .thread, .tile, .heartbeat, .firstrun, .crossref-meeting,
+.xref, .experimental, .sheet, .empty {
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+}
+
+.notes__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  cursor: pointer;
+  min-height: 32px;
+  /* No margin-bottom here. That 10px gap is the space between a header and the list under
+     it, and a collapsed panel has no list: the Coverage plate measured 68px tall for a 32px
+     header on all three Records tabs (deployed page, measured 2026-11-12) — dead space
+     inside the one layer whose job is to be read. The open-state rule below puts the gap
+     where the list actually is. */
+  list-style: none;
+}
+.notes__details[open] > .notes__head { margin-bottom: var(--sp-1); }
+
+/* Fix #1 — the expanded panel may not eat the app.
+   Measured: uncapped, the expanded notes occupied 709px of an 844px phone and zero
+   queue cards were visible. Capped at 40vh with the LIST scrolling rather than the
+   panel: the summary line, the UNKNOWN flag and the first card always survive. */
+.notes__details[open] > .notes__list {
+  max-height: 40vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  /* a fade at the cut, so a scrolled list reads as scrollable rather than clipped */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
+  padding-bottom: 4px;
+}
+.notes__details[open] { display: flex; flex-direction: column; min-height: 0; }
+.notes__head::-webkit-details-marker { display: none; }
+.notes__head::after {
+  content: "▾";
+  color: var(--text-faint);
+  font-size: var(--fs-1);
+  transition: transform var(--dur) var(--ease);
+}
+.notes__details[open] > .notes__head::after { transform: rotate(180deg); }
+.notes__summary--dead { color: var(--unknown); }
+.notes__flag {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+  margin-top: var(--sp-1);
+  padding-top: var(--sp-1);
+  border-top: 1px dotted var(--unknown-line);
+}
+.notes__list { display: flex; flex-direction: column; gap: var(--sp-1); }
+
+.note {
+  padding: var(--sp-1) 0 var(--sp-1) var(--sp-2);
+  border-left: 2px solid var(--border);
+}
+.note--partial { border-left: 2px dashed var(--warn-line); }
+.note--dead    { border-left: 2px dotted var(--unknown-line); }
+.note--none    { border-left: 2px dotted var(--unknown-line); }
+.note--ok      { opacity: 0.72; }
+
+.note__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.note__conn {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-size: var(--fs-1);
+  letter-spacing: 0.01em;
+}
+.note__text { margin-top: 2px; }
+/* the repeat-partial marker: a word, no fill, no border — the dashed edge beside it
+   is the signal. Present for screen readers and for anyone scanning the column. */
+.note__edge {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--text-faint);
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+}
+.note--dead .note__text { color: var(--text-dim); }
+
+.note__unknown {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+/* the UNKNOWN wordmark: a hatched band + struck label. Deliberately the most
+   "unfinished"-looking object on the screen, because it marks a gap in us. */
+.unknown-mark {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: var(--fw-head);
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+}
+.unknown-word {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: var(--fw-head);
+  letter-spacing: 0.12em;
+  color: var(--unknown);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      var(--unknown-ghost) 0 3px,
+      transparent 3px 6px
+    );
+  border: 1px solid var(--unknown-line);
+}
+
+.notes--broken {
+  border: 1px solid var(--danger);
+  background: var(--danger-ghost);
+}
+.notes--broken .notes__head { flex-wrap: wrap; gap: var(--sp-2); align-items: flex-start; }
+.notes__broken-text { color: var(--text); }
+
+.notes--compact { padding: var(--sp-2); }
+.notes--compact .notes__list { gap: 6px; }
+
+/* ===========================================================================
+   Empty states — the four treatments. Read the class names as sentences.
+   ======================================================================== */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-4);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+/* quiet: we were looking, and there was nothing. Calm. */
+.empty--quiet {
+  align-items: flex-start;
+  border-style: solid;
+  border-color: var(--border);
+}
+
+/* partial: there IS a hole. Dashed container, the hole spelled out. */
+.empty--partial {
+  border: 1px dashed var(--warn-line);
+  background: linear-gradient(var(--warn-ghost), transparent 60%), var(--surface-raised);
+}
+.empty__holes { display: flex; flex-direction: column; gap: 6px; }
+.empty__holes li { padding-left: var(--sp-2); border-left: 2px dashed var(--warn-line); }
+
+/* dead: UNKNOWN, not empty. Dotted, hatched, no numbers anywhere. */
+.empty--unknown {
+  border: 1px dotted var(--unknown-line);
+  background:
+    repeating-linear-gradient(-45deg, var(--unknown-ghost) 0 10px, transparent 10px 20px),
+    var(--surface-raised);
+  align-items: flex-start;
+}
+.empty__mark { display: flex; align-items: center; gap: var(--sp-1); }
+.empty__mark .unknown-word { font-size: var(--fs-2); padding: 3px 10px; }
+
+/* broken: we do not know, and that is a defect. Loudest of the four. */
+.empty--broken {
+  border: 1px solid var(--danger);
+  background: var(--danger-ghost);
+}
+
+/* ===========================================================================
+   Queue
+   ======================================================================== */
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 0 2px;
+}
+
+.queue { display: flex; flex-direction: column; gap: 8px; }
+
+.card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.card--conflict { border-left: 3px solid var(--accent-line); }
+.card.is-dismissed { opacity: 0.35; }
+
+.card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.card__kind { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.card__title { color: var(--text); }
+.card__body { color: var(--text-dim); }
+.card__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+  font-size: var(--fs-1);
+}
+
+/* The action row sits at the bottom of each card: last thing before the thumb
+   rest position, rightmost edge. 44px tall, full-width on narrow phones. */
+.card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: 2px;
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--border);
+}
+.card__pending { color: var(--text-faint); font-style: italic; }
+
+/* --- W-8: the compact queue row ------------------------------------------------------
+   Face = title (two lines at most) + one meta line; the 44 px dismiss icon sits to the right
+   in the thumb zone. The description, clocks, "why this row" and the cross-reference live in
+   `.card__more`, behind the row's own disclosure. Target: >= 5 rows on a 390x844 screen. */
+.card--compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: start;
+  gap: 0 var(--sp-1);
+  padding: 8px var(--sp-1) 8px var(--sp-3);
+}
+.card__row { min-width: 0; }
+.card__face {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  justify-content: center;
+  cursor: pointer;
+  list-style: none;
+}
+.card__face::-webkit-details-marker { display: none; }
+.card__face .card__title {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--fs-2);
+  line-height: 1.25;
+}
+.card__row[open] .card__face .card__title { display: block; -webkit-line-clamp: unset; }
+.card__lede {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  font-size: var(--fs-1);
+  color: var(--text-dim);
+}
+/* an opened row shows its whole line, not the one-line clip of the face */
+.card__row[open] .card__lede { white-space: normal; overflow: visible; }
+/* W-40: the opened row leads with one plain sentence; the original note sits behind a disclosure */
+.card__lead { margin: 0; font-size: var(--fs-2); line-height: 1.35; color: var(--text); }
+.card__orig > summary {
+  cursor: pointer; min-height: 28px; display: flex; align-items: center;
+  font-size: var(--fs-1); color: var(--accent-text); font-weight: var(--fw-strong);
+}
+.card__orig-text {
+  margin: var(--sp-1) 0 0; font-size: var(--fs-1); line-height: 1.35; color: var(--text-dim);
+  overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.card__sub {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+  min-width: 0;
+  font-size: var(--fs-1);
+  color: var(--text-faint);
+}
+.card__sub .chip { font-size: 10px; padding: 0 5px; }
+.card__sub .card__kindlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.card__sub .time { flex: none; }
+.card__more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0 var(--sp-1);
+}
+.btn--dismiss.btn--icon {
+  min-width: 44px; width: 44px; height: 44px; min-height: 44px; padding: 0;
+  margin-left: 0; border-radius: 50%;
+  background: transparent; border-color: transparent; color: var(--text-dim);
+}
+.btn--dismiss.btn--icon:active { background: rgba(10, 126, 164, 0.3); }
+.card--compact .card__pending { align-self: center; padding: 0 var(--sp-1); }
+
+/* --- W-8: the fold under the short list -------------------------------------------- */
+.fold { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
+.fold__toggle {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 44px; padding: 0 var(--sp-3);
+  border: 1px dashed var(--border); border-radius: var(--r-md);
+  background: transparent; color: var(--text-dim); font-size: var(--fs-2);
+}
+.fold__toggle:active { background: rgba(255, 255, 255, 0.04); }
+
+/* ===========================================================================
+   Buttons
+   ======================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: #1B1D22;
+  color: var(--text);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.btn:active { background: #22252B; }
+
+.btn--dismiss {
+  margin-left: auto;
+  border-color: var(--accent-line);
+  background: var(--accent-ghost);
+  color: var(--text);
+}
+.btn--dismiss:active { background: rgba(10, 126, 164, 0.3); }
+
+.btn--ghost { background: transparent; border-color: transparent; color: var(--text-dim); padding: 0 var(--sp-2); }
+.btn--undo  { border-color: var(--accent-line); background: var(--accent-ghost); min-height: 36px; font-size: var(--fs-1); }
+.btn--retry, .btn--load, .btn--close { align-self: flex-start; }
+.btn--block { align-self: stretch; }
+.btn--load { align-self: center; background: transparent; }
+
+.undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+}
+
+/* --- toast: the visible undo ------------------------------------------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--sp-3));
+  z-index: 50;
+  width: min(calc(100% - var(--sp-4) * 2), calc(var(--col-max) - var(--sp-4) * 2));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  border-radius: var(--r-pill);
+  background: #22252B;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--fs-2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.toast[hidden] { display: none; }
+.toast--danger { border-color: var(--danger); background: #2A1A1A; }
+.toast--warn   { border-color: var(--warn-line); }
+.toast__msg { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast__undo { flex: 0 0 auto; }
+
+/* ===========================================================================
+   Timeline
+   ======================================================================== */
+
+.segmented {
+  display: inline-flex;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.05);
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+  align-self: center;
+}
+.seg {
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-pill);
+  color: var(--text-dim);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-strong);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.seg.is-on {
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+}
+.segmented--compact { padding: 3px; }
+.segmented--compact .seg { min-height: 36px; padding: 0 12px; }
+
+.window-note { padding: 0 2px; }
+
+.hour { display: flex; flex-direction: column; gap: var(--sp-1); }
+.hour__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 2px 0;
+  position: sticky;
+  top: var(--header-h);
+  background: var(--surface);
+  z-index: 5;
+}
+.hour__label { font-variant-numeric: tabular-nums; }
+
+.thread {
+  display: flex;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  border: 1px solid transparent;
+}
+.thread--group { border-color: var(--border); }
+.thread__bar {
+  flex: 0 0 3px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.thread__bar[data-source="sms"]          { background: var(--accent); }
+.thread__bar[data-source="email"]        { background: #5B7557; }
+.thread__bar[data-source="notification"] { background: var(--warn); }
+.thread__bar[data-source="calendar"]     { background: #9880FF; }
+.thread__bar[data-source="infra"],
+.thread__bar[data-source="ledger"]       { background: #6F6F6F; }
+
+.thread__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.thread__top { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+.thread__time { margin-left: auto; }
+.thread__preview { color: var(--text-dim); }
+
+.time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* a timestamp that carries a verb ("flagged 2h ago") is a different claim from a bare
+   clock, so it gets slightly more weight than inert metadata */
+.time--verb { color: var(--text-dim); }
+
+/* the jump from a conflict's detector clock to its event's instant */
+.time-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 2px;
+  color: var(--accent-text);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+}
+.jump__chev { font-size: 10px; }
+.jump__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-end;
+  text-align: right;
+  padding: var(--sp-1) 0 0;
+}
+.jump__row { display: flex; align-items: baseline; gap: 6px; }
+.jump__title { font-size: var(--fs-1); line-height: var(--lh-1); color: var(--text-dim); }
+/* dismissed is NOT resolved: neutral, never green, never a tick */
+.chip--dismissed { color: var(--text-faint); border: 1px dotted var(--border); }
+.meta--unknown { color: var(--unknown); font-style: italic; }
+
+/* ===========================================================================
+   Infra
+   ======================================================================== */
+
+.heartbeat {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+.heartbeat__dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent);
+  flex: 0 0 auto;
+}
+.heartbeat--bad { border-color: var(--danger); background: var(--danger-ghost); }
+/* our own ingest run: deliberately plainer than a collector tile, because it is not a feed.
+   Three states, because the contract has three (docs/16 §`GET /infra`, `own_work.status` =
+   ok / failed / not_reported), and they have to be tellable apart WITHOUT reading the words:
+   measured 2026-11-13 (W-3, pixels) that all three rendered the same block, which is how a
+   broken generator looked like a quiet day. Hue only, never depth — the same rule as
+   `.heartbeat--bad` (docs/18 §2), and every colour here is an existing token. */
+.ownwork {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px dashed var(--border);
+}
+.ownwork--failed {
+  border: 1px solid var(--danger);
+  background: var(--danger-ghost);
+}
+.ownwork--none {
+  border-style: dotted;
+  border-color: var(--unknown-line);
+  background: var(--unknown-ghost);
+}
+.ownwork__error {
+  /* The category string the generator wrote about itself (docs/16: category-level only, never
+     model prose, never a name). It leaves the system as rendered text, so it carries the wrap
+     pair the baseline contract requires of any prose inside a flex plate (docs/18 §1):
+     `anywhere` — `break-word` would not shrink min-content — plus `min-width: 0`. */
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.heartbeat--bad .heartbeat__dot { background: var(--danger); }
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+}
+.tile--partial { border-left: 3px dashed var(--warn-line); }
+.tile--dead {
+  border-left: 3px dotted var(--unknown-line);
+  background:
+    repeating-linear-gradient(-45deg, var(--unknown-ghost) 0 12px, transparent 12px 24px),
+    var(--surface-raised);
+}
+
+.tile__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); }
+.tile__id { display: flex; flex-direction: column; min-width: 0; }
+.tile__name { color: var(--text); }
+.tile__id .meta { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; }
+
+.tile__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.stat { display: flex; flex-direction: column; gap: 1px; }
+.stat__k { text-transform: none; }
+.stat__v {
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  font-weight: var(--fw-head);
+  font-variant-numeric: tabular-nums;
+}
+.stat__v--unknown {
+  color: var(--unknown);
+  font-size: var(--fs-1);
+  letter-spacing: 0.1em;
+}
+.tile__vis { display: flex; align-items: center; gap: var(--sp-2); }
+.tile__note { color: var(--text-dim); }
+
+.window {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  background: rgba(0, 0, 0, 0.18);
+  font-variant-numeric: tabular-nums;
+}
+.window__k { text-transform: uppercase; letter-spacing: 0.08em; }
+.window__v { font-size: var(--fs-2); color: var(--text); }
+.window--unknown {
+  background:
+    repeating-linear-gradient(-45deg, var(--unknown-ghost) 0 6px, transparent 6px 12px);
+  border: 1px dotted var(--unknown-line);
+}
+.window--unknown .window__unknown { font-size: var(--fs-2); padding: 2px 8px; }
+
+.kids { border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+.kids__sum { color: var(--text-dim); cursor: pointer; min-height: 36px; display: flex; align-items: center; }
+.kids__list { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
+.kid {
+  padding: var(--sp-2);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+}
+.kid--dead { border: 1px dotted var(--unknown-line); }
+.kid__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.kid__name {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-size: var(--fs-2);
+  color: var(--text);
+}
+
+.why { border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+.why__body { display: flex; flex-direction: column; gap: var(--sp-2); color: var(--text-dim); }
+.why summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; color: var(--text-dim); }
+
+/* ===========================================================================
+   Brief / Ask first-run states
+   ======================================================================== */
+
+.firstrun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-4);
+  border-radius: var(--r-lg);
+  border: 1px dashed var(--border);
+  background: var(--surface-raised);
+}
+.firstrun__mark { display: flex; align-items: center; gap: var(--sp-2); }
+.firstrun__topics { margin-top: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-1); }
+.topiclist { display: flex; flex-direction: column; gap: 6px; }
+.topic {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+}
+.topic__label { font-size: var(--fs-2); font-weight: var(--fw-strong); }
+.firstrun__foot { margin-top: var(--sp-2); }
+.firstrun__actions { margin-top: var(--sp-2); display: flex; gap: var(--sp-2); }
+
+.brief { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
+.brief__head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.brief__headline { color: var(--text); }
+/* Any unbroken identifier in the source prose (a slash-joined column list is the observed
+   case) must wrap rather than set the min-content width of the whole module. `anywhere`
+   rather than `break-word`: only `anywhere` shrinks the intrinsic size a flex item reports,
+   which is what let a 79-char token stretch the card past the screen. Applied to `.brief`
+   as well as the body so a long headline or window line cannot do the same thing. */
+.brief__body { color: var(--text-dim); display: flex; flex-direction: column; gap: var(--sp-2);
+               overflow-wrap: anywhere; min-width: 0; }
+.brief__body .sub { color: var(--text-dim); }
+.brief__section { color: var(--text); margin-top: var(--sp-2); }
+.brief__list { display: flex; flex-direction: column; gap: 6px; padding-left: var(--sp-3); }
+.brief__list li { list-style: disc; }
+.brief__window { color: var(--text-faint); }
+/* a coverage admission: our own statement about what we could not see, kept visually
+   distinct from the brief's prose so it cannot be skimmed past */
+.brief__caveat {
+  color: var(--text-faint);
+  padding-left: var(--sp-2);
+  border-left: 2px dashed var(--warn-line);
+}
+/* an empty topic section: a sentence, set apart so it reads as a deliberate answer rather
+   than as a missing paragraph */
+.brief__empty-section {
+  color: var(--text-dim);
+  font-style: italic;
+  padding-left: var(--sp-2);
+  border-left: 2px dotted var(--unknown-line);
+}
+.brief__foot { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+
+/* ===========================================================================
+   Crossref (in the sheet)
+   ======================================================================== */
+
+.experimental {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  margin-bottom: var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px dashed var(--accent-line);
+  background: var(--accent-ghost);
+}
+.experimental .sub { color: var(--text-dim); }
+
+.crossref-meeting {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  margin-bottom: var(--sp-3);
+}
+
+.basis-head { margin: var(--sp-3) 0 var(--sp-1); color: var(--text); }
+.basis-head--coin { color: var(--text-dim); }
+.basis-split {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-4) 0 var(--sp-1);
+  color: var(--text-faint);
+}
+.basis-split::after {
+  content: "";
+  flex: 1 1 auto;
+  border-top: 1px dotted var(--unknown-line);
+}
+
+.xref {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  margin-bottom: var(--sp-2);
+}
+/* a real cross-reference: solid edge, normal type */
+.xref--real { border-left: 3px solid var(--accent-line); }
+/* a coincidence: dotted edge, muted title, hatched ground — it reads as a
+   footnote about naming, not as a connection */
+.xref--coincidence {
+  border: 1px dotted var(--unknown-line);
+  background:
+    repeating-linear-gradient(-45deg, var(--unknown-ghost) 0 9px, transparent 9px 18px),
+    var(--surface-raised);
+}
+.xref--coincidence .xref__title { color: var(--text-dim); font-weight: var(--fw-body); }
+.xref--unknown { border-left: 3px dotted var(--unknown-line); }
+/* a row whose reported delta disagrees with its own instants: render it, but say so.
+   Never silently corrected, never silently shown as a gap. */
+.xref--suspect { border: 1px solid var(--danger); background: var(--danger-ghost); }
+
+.xref__top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.xref__title { color: var(--text); }
+.xref__meta { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+.xref__caveat { color: var(--text-faint); }
+
+/* ===========================================================================
+   Settings bottom sheet — a panel, not a page.
+   ======================================================================== */
+
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  animation: scrim-in 180ms var(--ease) forwards;
+}
+.sheet-scrim[hidden] { display: none; }
+@keyframes scrim-in { to { opacity: 1; } }
+
+.sheet {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 100%);
+  width: 100%;
+  max-width: var(--col-max);
+  max-height: 82dvh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4) calc(var(--safe-b) + var(--sp-5));
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  background: var(--surface-raised);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
+  transition: transform 220ms var(--ease);
+  overflow: hidden;
+}
+.sheet[hidden] { display: none; }
+.sheet.is-open { transform: translate(-50%, 0); }
+.sheet__grip {
+  align-self: center;
+  width: 38px; height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  margin: 2px 0 var(--sp-1);
+}
+.sheet__body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.sheet__group { display: flex; flex-direction: column; gap: var(--sp-1); }
+.sheet__h { color: var(--text-dim); text-transform: none; }
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  text-align: left;
+}
+.row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+}
+.segmented--grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+}
+.segmented--grid .seg { min-height: 40px; padding: 0 4px; }
+.row--static { cursor: default; }
+.row__k { font-size: var(--fs-2); color: var(--text); }
+.row__v { font-size: var(--fs-1); color: var(--text-faint); }
+
+.kv { display: flex; flex-direction: column; gap: 4px; }
+.kv__row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+.kv__k { flex: 0 0 auto; text-transform: none; }
+.kv__v { font-size: var(--fs-1); color: var(--text-dim); text-align: right; word-break: break-word; }
+
+/* loading skeletons: clearly placeholders, never mistaken for content */
+.skels { display: flex; flex-direction: column; gap: var(--sp-2); }
+.skel {
+  height: 92px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(100deg, transparent 20%, rgba(243, 244, 248, 0.045) 40%, transparent 60%),
+    var(--surface-raised);
+  background-size: 220% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+
+/* ===========================================================================
+   The Daily Brief surface — immersive home, brief reading, and player layout.
+   Core structural elements:
+     wordmark row · date meta · one huge greeting · counts grid (2-up) ·
+     long-form reading over the wash · pinned player bar with a now-playing row.
+   Every rule here is asserted by check_web.py; each assertion was planted first.
+   ============================================================================ */
+
+/* Time-of-day washes. app.js sets <html data-tod>; an unset attribute keeps the
+   neutral default above rather than guessing a sky. */
+/* Each part takes a swatch the app itself shipped, by name — `ocean` for day, `whale`
+   for night, `sunset` for evening, the hillside photo for morning. The MAPPING of part to
+   swatch is our decision (the app gave no such rule; the sky is a `/weather` snapshot in
+   its own module, not a field tint);
+   the COLOURS are not ours. */
+html[data-tod="morning"] {
+  --wash-lit: rgba(108, 150, 102, 0.60);
+  --wash-warm: rgba(186, 134, 72, 0.50);
+  --wash-deep: rgba(62, 92, 66, 0.50);
+  --greet-tint: #dff0d7;
+}
+html[data-tod="day"] {
+  --wash-lit: rgba(54, 146, 198, 0.62);
+  --wash-warm: rgba(112, 166, 196, 0.44);
+  --wash-deep: rgba(32, 78, 120, 0.48);
+  --greet-tint: #e4f2fb;
+}
+html[data-tod="evening"] {
+  --wash-lit: rgba(196, 118, 148, 0.56);
+  --wash-warm: rgba(186, 116, 68, 0.52);
+  --wash-deep: rgba(74, 54, 108, 0.52);
+  --greet-tint: #f5e2dd;
+}
+html[data-tod="night"] {
+  --wash-lit: rgba(68, 106, 168, 0.56);
+  --wash-warm: rgba(48, 72, 124, 0.48);
+  --wash-deep: rgba(34, 52, 92, 0.54);
+  --greet-tint: #dbe6f7;
+}
+
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding: var(--sp-4) var(--sp-3) var(--sp-6);
+}
+
+.today__greeting {
+  /* The single largest element on the display, set in the serif. Carries the
+     compact 44px pillar lens pill on the right edge (W-94) at the exact same
+     45.5px line height so zero vertical space is added above the debrief card. */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  min-height: 45.5px;
+  font-family: var(--font-display);
+  font-size: clamp(2.05rem, 8.6vw, 3.1rem);
+  line-height: var(--lh-display);
+  font-weight: 400;
+  text-align: left;
+  /* Tinted, not white. In the captures the greeting takes the hue of its field —
+     pale green on the green field, cool blue at night. */
+  color: var(--greet-tint);
+  margin: 0;
+}
+.today__greeting-text {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  text-wrap: balance;
+}
+
+.today__counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--sp-3);
+}
+
+.count {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-surface);
+}
+.count__n {
+  font-size: var(--fs-5);
+  font-weight: var(--fw-head);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.count__k { font-size: var(--fs-2); color: var(--text-dim); }
+
+/* The brief as long-form reading, not as a stack of bordered cards. */
+.reading {
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-surface);
+  padding: var(--sp-5) var(--sp-4);
+}
+.reading__section {
+  font-family: var(--font-ui);
+  font-size: var(--fs-3);
+  font-weight: var(--fw-strong);
+  letter-spacing: 0.01em;
+  margin: 0 0 var(--sp-3);
+  color: var(--accent-text);
+}
+.reading p {
+  font-family: var(--font-display);
+  font-size: var(--fs-4);
+  line-height: 1.55;
+  color: var(--text);
+  margin: 0 0 var(--sp-4);
+}
+.reading .brief__caveat {
+  /* An admission stays an admission: quieter, indented, never merged into the prose. */
+  font-family: var(--font-ui);
+  font-size: var(--fs-2);
+  color: var(--warn);
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--warn-line);
+  margin: 0 0 var(--sp-3);
+}
+
+/* Records: the old three screens, demoted to one surface with a segmented control
+   instead of three top-level tabs. The reference has two nav destinations, not four. */
+.segmented--records {
+  display: flex;
+  flex: none;
+  width: 100%;
+  max-width: 100%;
+  margin-bottom: var(--sp-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.segmented--records::-webkit-scrollbar { display: none; }
+.segmented--records .seg { flex: none; padding: 0 10px; font-size: var(--fs-2); }
+
+/* Modules, not panels. In the captures every module is its own plate with a large radius
+     and its OWN tint — Weather is blue, Email is green, Calendar is warm. Radii from their
+     own markup: rounded-[32px] plates, rounded-[44px] hero frame.
+   Scoped to Today: the notes strip appears on the working screens and is a working
+   surface, not a Today module. Leaving it in this group made the same 32px blue plate
+   follow Queue, Timeline, Infra and Brief while their cards had no tint at all — two
+   transparency languages. The debrief card (below) is Today's own plate in this language. */
+
+/* The counts cells carry a glyph above the number, as the captured brief screen does —
+   the number alone read as a stat block; the glyph makes it "4 Events", a fact about a
+   domain, not a metric. */
+.count__glyph { display: block; color: var(--text-dim); margin-bottom: var(--sp-2); }
+.today { text-align: center; }
+.today .notes, .today .today__list, .today .debrief { text-align: left; }
+
+/* W-46: the latest debrief — the first thing on Today, directly under the greeting.
+   The plate is the one the app's own brief wore on Today until W-46 (warm tint
+   rgba(123, 90, 58, 0.54) over the working-surface recipe, 32 px radius
+   card plate): the same words, the same place, a different author. Nothing
+   inside it is blurred a second time (`.debrief__section` is transparent, no filter). */
+.debrief {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 15px var(--sp-4) 9px;
+  border-radius: 32px;
+  border: 1px solid var(--glass-line);
+  background: color-mix(in srgb, var(--surface-raised) 44%, rgba(126, 94, 62, 0.44));
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+  box-shadow: var(--glass-top), var(--shadow-surface);
+  overflow-wrap: anywhere;
+}
+.debrief__head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.debrief__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-6);
+  line-height: var(--lh-6);
+  font-weight: 400;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.debrief__arrived { margin: 0; color: var(--text-dim); }
+/* W-49: under the sections, "+ N more sections" at the left and "Read it all" at the right. */
+.debrief__bar { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.debrief__bar .debrief__readall { margin-left: auto; }
+.debrief__readall, .debrief__earlier, .debrief__more { color: var(--ink-action); padding: 0 var(--sp-1); }
+/* W-50: with the 44 px play button in the row (W-48) "+ N more sections" and "Read it all" each
+   stay on one line and keep their 44 px touch height. */
+.debrief__bar .debrief__more, .debrief__bar .debrief__readall { white-space: nowrap; flex: none; padding: 0 6px; }
+
+/* W-48 + W-70: tactile off-white primary Play control,
+   full transport tools (-15s, +15s, playback speed) in the reading view. */
+.debrief-audio { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.debrief-audio--card { flex: none; }
+.debrief-audio--read { width: 100%; padding-top: var(--sp-2); flex-wrap: wrap; row-gap: var(--sp-2); }
+/* W-52: "Resumed at 3:12 · Start over" and "Section 3 of 9 · <heading>" sit under the seek row. `display: flex`
+   beats the `hidden` attribute (docs/18 §7), so each says it. */
+.debrief-audio__resumed { flex: 1 0 100%; display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.debrief-audio__resumed[hidden], .debrief-audio__now[hidden] { display: none; }
+.debrief-audio__startover { min-height: 44px; padding: 0 var(--sp-2); color: var(--ink-action); }
+.debrief-audio__now { flex: 1 0 100%; margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--text-dim); }
+.debrief-audio__btn {
+  position: relative; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  border: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  transition: transform var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.debrief-audio--read .debrief-audio__btn {
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+}
+.debrief-audio__btn:active { transform: scale(0.95); background: rgba(255, 255, 255, 0.22); }
+.debrief-audio--read .debrief-audio__btn:active { background: #E2E5EC; }
+.debrief-audio__glyph { display: inline-flex; }
+.debrief-audio__ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.debrief-audio__ring circle { fill: none; stroke-width: 2.5; }
+.debrief-audio__track { stroke: rgba(255, 255, 255, 0.22); }
+.debrief-audio__bar { stroke: var(--pill-bg); stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
+.debrief-audio[data-state="error"] .debrief-audio__btn { box-shadow: inset 0 0 0 2px var(--warn-line); }
+.debrief-audio__time { flex: none; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.debrief-audio__tools {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.debrief-audio__tool {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  transition: background var(--dur) var(--ease);
+}
+.debrief-audio__tool:active { background: rgba(255, 255, 255, 0.16); }
+.debrief-audio__rate { margin-left: auto; min-width: 56px; }
+/* The seek bar is a real range input (keyboard and screen-reader seeking for free). The input is the
+   44 px target; the 4 px track is painted from `--p`, which app.js sets to the played percentage. */
+.debrief-audio__seek {
+  flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; padding: 0;
+  background: transparent; -webkit-appearance: none; appearance: none; touch-action: pan-y;
+}
+.debrief-audio__seek::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--pill-bg) var(--p, 0%), rgba(255, 255, 255, 0.16) var(--p, 0%));
+}
+.debrief-audio__seek::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); }
+.debrief-audio__seek::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--pill-bg); }
+.debrief-audio__seek::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -6px;
+  border-radius: 50%; border: 0; background: var(--pill-bg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.debrief-audio__seek::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; border: 0; background: var(--pill-bg); }
+.debrief-audio__seek:disabled { opacity: 0.55; }
+.debrief__note {
+  margin: 0;
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--warn-line);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--text);
+}
+.debrief__state { display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-start; }
+.debrief__sections { list-style: none; margin: 0; padding: 0; }
+.debrief__section { border-top: 1px solid var(--hairline); background: transparent; }
+/* W-49: a Today row is ONE line: the heading truncates with an ellipsis, the emoji stays. The 44 px
+   floor is the touch target, not the type. */
+.debrief__row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  width: 100%; min-height: 44px;
+  padding: 0;
+  background: transparent; border: 0;
+  color: var(--text); font: inherit; font-size: var(--fs-3); line-height: var(--lh-3);
+  font-weight: var(--fw-strong); text-align: left;
+}
+.debrief__row:active { opacity: 0.78; }
+.debrief__heading { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.debrief__chev { flex: none; display: inline-flex; color: var(--text-dim); transition: transform var(--dur) var(--ease); }
+/* The prose, now only in the reading view. Wrapping needs BOTH halves
+   (docs/18 §1): `overflow-wrap: anywhere` and `min-width: 0`. */
+.debrief__text {
+  display: flex; flex-direction: column; gap: var(--sp-2);
+  min-width: 0; overflow-wrap: anywhere;
+  padding: 0 0 var(--sp-3);
+  font-family: var(--font-display); font-size: var(--fs-4); line-height: 1.58; color: var(--text);
+}
+.debrief__text[hidden] { display: none; }
+.debrief__text p, .debrief__text li { margin: 0; }
+.debrief__list { margin: 0; padding-left: var(--sp-4); display: flex; flex-direction: column; gap: 6px; }
+.debrief__list li { list-style: disc; }
+/* W-50: ordered lists and ONE level of nesting. */
+ol.debrief__list { padding-left: var(--sp-5); }
+ol.debrief__list > li { list-style: decimal; }
+.debrief__list--nested { margin: 6px 0 0; padding-left: var(--sp-4); }
+ul.debrief__list--nested > li { list-style: circle; }
+ol.debrief__list--nested { padding-left: var(--sp-5); }
+/* W-51: a catch-up's prose, one bullet per sentence. */
+.debrief__list--sentences { gap: var(--sp-2); }
+.debrief__list--sentences + .debrief__list--sentences { margin-top: var(--sp-2); }
+/* W-50: inline formatting. */
+.debrief__text strong, .debrief__sub strong, .debrief__heading strong, .debrief-read__heading strong { font-weight: var(--fw-strong); }
+.debrief__text em { font-style: italic; }
+.debrief__text code, .debrief__heading code, .debrief-read__heading code {
+  font-family: var(--font-mono); font-size: 0.88em; padding: 0 0.25em; border-radius: 4px;
+  background: var(--accent-ghost);
+}
+.debrief__sub { margin: var(--sp-1) 0 0; font-family: var(--font-ui); font-size: var(--fs-3); font-weight: var(--fw-strong); color: var(--ink-action); }
+.debrief__foot { display: flex; justify-content: center; border-top: 1px solid var(--hairline); }
+
+/* The reading / listening view: the whole debrief in the page's ONE scroll. */
+.debrief-read { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) 0 var(--sp-6); min-width: 0; }
+.debrief-read__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.debrief-read__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.debrief-read__history {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink-action);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-strong);
+}
+.debrief-read__history:active { background: rgba(255, 255, 255, 0.14); }
+.debrief-read__back { align-self: flex-start; color: var(--ink-action); padding: 0 var(--sp-2) 0 var(--sp-1); }
+.debrief-read__arrow { display: inline-flex; }
+.debrief-read__plate { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; overflow-wrap: anywhere; }
+.debrief-read__head { display: flex; flex-direction: column; gap: 4px; }
+.debrief-read__section { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; transition: opacity 220ms var(--ease); }
+.debrief-read__section + .debrief-read__section { border-top: 1px solid var(--hairline); padding-top: var(--sp-3); }
+.debrief-read .reading__section { margin: 0; font-size: var(--fs-4); color: var(--ink-action); }
+/* W-49: in the reading view the section heading is the toggle (44 px); every section starts open. */
+.debrief-read__toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  width: 100%; min-height: 44px; padding: 0;
+  background: transparent; border: 0; color: inherit; font: inherit; text-align: left;
+}
+.debrief-read__heading { min-width: 0; overflow-wrap: anywhere; }
+/* W-52: the heading row carries the toggle and, when the debrief has audio with one start per section, a
+   44 px "Play from here". The section being heard is marked with `aria-current`. */
+.debrief-read .reading__section { display: flex; align-items: center; gap: var(--sp-1); }
+.debrief-read .debrief-read__toggle { flex: 1 1 0; min-width: 0; width: auto; }
+.debrief-read__jump {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  border: 1px solid var(--glass-line); border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08); color: var(--text);
+}
+.debrief-read__jump:active { background: rgba(255, 255, 255, 0.20); }
+.debrief-read__section { position: relative; }
+.debrief-read__section[aria-current="true"]::before {
+  content: ''; position: absolute; left: calc(var(--sp-3) * -1); top: 0; bottom: 0; width: 3px;
+  border-radius: 2px; background: var(--pill-bg);
+}
+.debrief-read__toggle[aria-expanded="true"] .debrief__chev { transform: rotate(90deg); }
+.debrief-read .debrief__text { padding-bottom: 0; }
+
+/* W-70: Listen Focus mode — lyrics-style live transcript spotlight. Active section glows
+   full white; surrounding sections softly dim so the listener follows effortlessly. */
+.debrief-read__plate[data-mode="listen"] .debrief-asks,
+.debrief-read__plate[data-mode="listen"] .debrief-asks__none { display: none; }
+.debrief-read__plate[data-mode="listen"] .debrief-read__section {
+  opacity: 0.42;
+  cursor: pointer;
+}
+.debrief-read__plate[data-mode="listen"] .debrief-read__section[aria-current="true"],
+.debrief-read__plate[data-mode="listen"][data-playing="false"] .debrief-read__section {
+  opacity: 1;
+}
+.debrief-read__plate[data-mode="listen"] .debrief__text {
+  font-size: var(--fs-5);
+  line-height: 1.65;
+}
+
+/* W-53 + W-70: "Asked of you (n)" — sleek frosted glass rows without heavy nested box chrome. */
+.debrief-asks { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--hairline); }
+.debrief-asks__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
+.debrief-asks .debrief-asks__title { margin: 0; font-size: var(--fs-4); color: var(--ink-action); }
+.debrief-asks__answered[hidden] { display: none; }
+.debrief-asks__none { margin: 0; }
+.debrief-asks__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.debrief-ask {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.035);
+  scroll-margin-top: 8px;
+}
+.debrief-ask:focus { outline: none; box-shadow: 0 0 0 2px var(--glass-line); }
+.debrief-ask p { margin: 0; }
+.debrief-ask[data-ask-state="wrong"] { border-color: var(--warn-line); }
+.debrief-ask[data-ask-state="done"] { border-color: var(--glass-line); }
+.debrief-ask .debrief-ask__prompt { margin: 0; font-size: var(--fs-3); line-height: var(--lh-3); font-weight: var(--fw-strong); color: var(--text); }
+.debrief-ask .debrief-ask__quote {
+  margin: 0; font-family: var(--font-display); font-size: var(--fs-2); line-height: var(--lh-2); color: var(--text-dim);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden;
+}
+.debrief-ask__actions { display: flex; gap: 8px; min-width: 0; padding-top: 2px; }
+.debrief-ask__btn { flex: 1 1 0; min-width: 0; padding: 0 8px; white-space: nowrap; border-radius: var(--r-pill); }
+/* W-53 + W-70: luminous frosted-glass answer pills clearing both 1.5x vs #1B1D22 and 4.5:1 text contrast. */
+.debrief-ask .debrief-ask__btn {
+  background: var(--accent-ghost-answer);
+  border-color: var(--glass-line);
+  color: var(--text);
+}
+.debrief-ask .debrief-ask__btn:active { background: rgba(255, 255, 255, 0.28); }
+.debrief-ask .debrief-ask__btn:disabled { opacity: 0.6; }
+.debrief-asks__toggle { align-self: center; min-height: 44px; color: var(--ink-action); }
+.debrief-ask__done { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
+.debrief-ask__result { display: flex; flex-direction: column; gap: 2px; min-width: 0; align-items: flex-start; }
+.debrief-ask__chip {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line); background: var(--accent-ghost);
+  font-size: var(--fs-1); line-height: var(--lh-1); font-weight: var(--fw-strong); color: var(--text);
+}
+.debrief-ask[data-ask-state="wrong"] .debrief-ask__chip { border-color: var(--warn-line); background: var(--warn-ghost); }
+.debrief-ask__notetext { font-size: var(--fs-2); line-height: var(--lh-2); color: var(--text); overflow-wrap: anywhere; }
+.debrief-ask__undo { flex: none; color: var(--ink-action); }
+/* W-56: an ask answered by its earlier twin. The answer is said as the twin's ("You said done on Mon 2 Nov"), and the
+   one control is "Not the same thing" (a real 44 px button), under it: the row is a column so the words are never
+   squeezed beside a wide button on a 353 px card. */
+.debrief-ask__done--carried { flex-direction: column; align-items: stretch; gap: 2px; }
+.debrief-ask__done--carried .debrief-ask__result { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.debrief-ask .debrief-ask__carried { margin: 0; font-family: var(--font-ui); font-size: var(--fs-2); line-height: var(--lh-2); color: var(--text-dim); overflow-wrap: anywhere; }
+.debrief-ask__break { align-self: flex-start; min-height: 44px; margin-left: calc(-1 * var(--sp-2)); color: var(--ink-action); }
+.debrief-ask__break:disabled { opacity: 0.6; }
+.debrief-ask__noteform { display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
+.debrief-ask__field {
+  width: 100%; min-height: 76px; resize: vertical; padding: var(--sp-2);
+  border-radius: var(--r-md); border: 1px solid var(--glass-line); background: rgba(0, 0, 0, 0.28);
+  color: var(--text); font: inherit; font-size: 16px; line-height: var(--lh-4);
+}
+.debrief-ask__field:focus { outline: none; border-color: var(--pill-bg); box-shadow: 0 0 0 2px var(--accent-ghost); }
+.debrief-ask__noterow { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-1); }
+.debrief-ask__count { margin-right: auto; font-variant-numeric: tabular-nums; }
+.debrief-ask__save { border-color: var(--glass-line); background: var(--pill-bg); color: var(--pill-ink); border-radius: var(--r-pill); }
+.debrief-ask__error { margin: 0; }
+.debrief-ask__saving { margin: 0; }
+/* The sentence in its section: soft luminous underline back to its ask, quiet once answered. */
+.ask-mark {
+  color: inherit; text-decoration: underline; text-decoration-color: rgba(232, 240, 248, 0.70);
+  text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+  background: rgba(255, 255, 255, 0.08); border-radius: 3px;
+}
+.ask-mark[data-ask-state="done"], .ask-mark[data-ask-state="not_yet"] { background: transparent; text-decoration-style: dotted; text-decoration-color: var(--text-faint); }
+.ask-mark[data-ask-state="wrong"] { background: var(--warn-ghost); text-decoration-color: var(--warn-line); }
+
+/* W-41: the short list on the first screen. */
+.today__list { display: flex; flex-direction: column; gap: var(--sp-2); }
+.today__more { align-self: center; min-height: 44px; color: var(--ink-action); }
+
+/* W-63: weekly self-improvement proposals — one quiet line on Today (only when unanswered), and the Proposals screen. */
+.today__proposals {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  width: 100%; min-height: 44px; padding: 8px var(--sp-4);
+  border-radius: var(--r-pill); border: 1px solid var(--glass-line);
+  background: var(--surface-raised); -webkit-backdrop-filter: var(--blur-surface); backdrop-filter: var(--blur-surface);
+  color: var(--text); font-family: var(--font-ui); font-size: var(--fs-2); font-weight: var(--fw-strong);
+  text-align: left; cursor: pointer;
+}
+.today__proposals:active { background: rgba(255, 255, 255, 0.14); }
+.today__proposals-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today__proposals-chev { flex: none; color: var(--text-dim); font-size: 18px; line-height: 1; }
+
+.proposals { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.proposals__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.proposals__back { min-height: 44px; color: var(--ink-action); padding-left: 4px; }
+.proposals__summary {
+  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-card);
+  border: 1px solid var(--glass-line); background: var(--surface-raised);
+  -webkit-backdrop-filter: var(--blur-surface); backdrop-filter: var(--blur-surface);
+  display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0;
+}
+.proposals__line { margin: 0; font-size: var(--fs-3); line-height: var(--lh-3); color: var(--text); overflow-wrap: anywhere; }
+.proposals__counts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.proposals__count-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--r-pill);
+  border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.04);
+  font-size: var(--fs-1); line-height: var(--lh-1); color: var(--text-dim);
+}
+.proposals__count-chip[data-nonzero="true"] { border-color: var(--glass-line); color: var(--text); }
+.proposals__list { display: flex; flex-direction: column; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.proposal-card {
+  padding: var(--sp-4); border-radius: var(--r-card);
+  border: 1px solid var(--glass-line); background: var(--surface-raised);
+  -webkit-backdrop-filter: var(--blur-surface); backdrop-filter: var(--blur-surface);
+  display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0;
+}
+.proposal-card__why { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.proposal-card__kind {
+  display: inline-flex; align-items: center; padding: 2px 10px; border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line); background: var(--accent-ghost);
+  font-size: var(--fs-1); font-weight: var(--fw-strong); color: var(--text);
+}
+.proposal-card__dates { font-size: var(--fs-1); color: var(--text-dim); }
+.proposal-card__quote {
+  margin: 0; padding: 8px 12px; border-left: 2px solid var(--glass-line); border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: rgba(255, 255, 255, 0.04); font-family: var(--font-serif); font-size: var(--fs-2);
+  line-height: var(--lh-2); color: var(--text-dim); overflow-wrap: anywhere;
+}
+.proposal-card__change { margin: 0; font-family: var(--font-serif); font-size: var(--fs-4); line-height: var(--lh-4); color: var(--text); overflow-wrap: anywhere; }
+.proposal-card__touches { display: flex; flex-wrap: wrap; gap: 6px; }
+.proposal-card__touch {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--r-pill);
+  border: 1px solid var(--line-soft); background: rgba(255, 255, 255, 0.05);
+  font-size: var(--fs-1); color: var(--text-dim);
+}
+.proposal-card__meta { margin: 0; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--text-dim); overflow-wrap: anywhere; }
+.proposal-card__meta strong { color: var(--text); font-weight: var(--fw-strong); }
+.proposal-card__actions { display: flex; gap: 8px; min-width: 0; padding-top: 4px; }
+.proposal-card__btn {
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 10px; border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line); background: var(--accent-ghost-answer); color: var(--text);
+  font-family: var(--font-ui); font-size: var(--fs-2); font-weight: var(--fw-strong); white-space: nowrap; cursor: pointer;
+}
+.proposal-card__btn[data-proposal-action="approve"] {
+  background: var(--pill-bg); color: var(--pill-ink); border-color: transparent;
+}
+.proposal-card__btn:active { opacity: 0.85; }
+.proposal-card__btn:disabled { opacity: 0.55; cursor: default; }
+.proposal-card__done { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.proposal-card__done-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.proposal-card__chip {
+  display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line); background: var(--accent-ghost);
+  font-size: var(--fs-1); font-weight: var(--fw-strong); color: var(--text);
+}
+.proposal-card__chip[data-apply-status="applied"] {
+  background: var(--pill-bg); color: var(--pill-ink); border-color: transparent;
+}
+.proposal-card__chip[data-apply-status="failed"] {
+  border-color: var(--danger); color: var(--danger);
+}
+.proposal-card__undo { min-height: 44px; color: var(--ink-action); flex: none; }
+.proposal-card__inert {
+  margin: 0; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--text-dim); overflow-wrap: anywhere;
+}
+.proposal-card__error { margin: 0; }
+
+/* W-76: Family Ledger & Household Hub inside Records. */
+.ledger { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.ledger__filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+.ledger__list { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.ledger-card {
+  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-card);
+  border: 1px solid var(--glass-line); background: var(--surface-raised);
+  -webkit-backdrop-filter: var(--blur-surface); backdrop-filter: var(--blur-surface);
+  display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0;
+}
+.ledger-card__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ledger-card__badge {
+  display: inline-flex; align-items: center; padding: 2px 9px; border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line); background: var(--accent-ghost);
+  font-size: var(--fs-1); font-weight: var(--fw-strong); color: var(--text);
+}
+.ledger-card[data-ledger-kind="entry"] .ledger-card__badge {
+  background: rgba(255, 255, 255, 0.05); border-color: var(--line-soft); color: var(--text-dim);
+}
+.ledger-card__date { font-size: var(--fs-1); color: var(--text-dim); }
+.ledger-card__text { margin: 0; font-size: var(--fs-3); line-height: var(--lh-3); color: var(--text); overflow-wrap: anywhere; }
+.ledger-card__actions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ledger-card__ask {
+  min-height: 44px; padding: 0 14px; border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line); background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-action); font-family: var(--font-ui); font-size: var(--fs-2); font-weight: var(--fw-strong);
+  cursor: pointer;
+}
+.ledger-card__ask:active { background: rgba(255, 255, 255, 0.16); }
+.count--link { width: 100%; min-height: 44px; text-align: inherit; font: inherit; color: inherit; align-items: stretch; }
+.count--link:active { background: rgba(255, 255, 255, 0.12); }
+
+/* The deck — Weather module in serene blue glass. */
+.deck {
+  display: flex;
+  gap: var(--sp-3);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  padding: 0 var(--sp-3) var(--sp-4);
+  margin: 0 calc(-1 * var(--sp-3));
+  scrollbar-width: none;
+}
+.deck::-webkit-scrollbar { display: none; }
+.module {
+  flex: 0 0 86%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  scroll-snap-align: center;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--glass-line);
+  padding: var(--sp-4) var(--sp-4) var(--sp-5);
+  background: color-mix(in srgb, var(--surface-raised) 44%, rgba(44, 118, 178, 0.34));
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+  box-shadow: var(--glass-top), var(--shadow-surface);
+  text-align: left;
+}
+.module:nth-child(2) { background: color-mix(in srgb, var(--surface-raised) 46%, rgba(91, 117, 87, 0.28)); }
+.module:nth-child(3) { background: color-mix(in srgb, var(--surface-raised) 46%, rgba(96, 86, 148, 0.30)); }
+/* W-100: Meals module uses the warm amber tint already measured on .debrief. */
+.module:nth-child(4) { background: color-mix(in srgb, var(--surface-raised) 46%, rgba(126, 94, 62, 0.34)); }
+/* W-103: Watch module uses a calm plum-indigo glass tint. */
+.module:nth-child(5),
+.module--watch { background: color-mix(in srgb, var(--surface-raised) 46%, rgba(114, 82, 138, 0.32)); }
+.module__head {
+  display: flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.module__title {
+  margin: 0;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-body);
+  letter-spacing: 0.02em;
+}
+.module__glyph { color: var(--text-dim); display: inline-flex; }
+/* Weather reads as one number and one caption. The temperature is derived from the same
+   token as the screen title (--fs-7) rather than a new magic size, so it scales with the
+   rest of the type. Nothing here encodes freshness: the server's `status` does, and the
+   caption says "stale" in words. */
+.weather__now { display: flex; align-items: baseline; justify-content: center; gap: var(--sp-2); }
+.weather__temp { font-size: calc(var(--fs-7) * 1.8); line-height: 1; font-weight: var(--fw-head); letter-spacing: -0.02em; }
+.weather__summary { font-size: var(--fs-2); color: var(--text-dim); }
+.weather__meta { margin: var(--sp-3) 0 0; text-align: center; font-size: var(--fs-1); color: var(--text-dim); }
+/* W-71: 30-day Debrief Archive drawer & "Up next" Calendar module */
+.history-sub { margin: 0; color: var(--text-dim); }
+.history-list { display: flex; flex-direction: column; gap: 6px; }
+.history-item {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  transition: background var(--dur) var(--ease);
+}
+.history-item:active { background: rgba(255, 255, 255, 0.14); }
+.history-item__top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.history-item__title { font-size: var(--fs-3); line-height: var(--lh-3); font-weight: var(--fw-strong); color: var(--text); }
+.history-item__meta { color: var(--text-dim); }
+.history-item__audio {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 11px;
+  font-weight: var(--fw-strong);
+  color: var(--ink-action);
+}
+
+.cal-module { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.cal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cal-item { min-width: 0; }
+.cal-row {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+  text-align: left;
+}
+.cal-item:first-child .cal-row { border-top: 0; }
+.cal-row--link {
+  padding: 6px 8px;
+  margin: 0 -8px;
+  width: calc(100% + 16px);
+  border-radius: var(--r-md);
+  color: var(--text);
+  transition: background var(--dur) var(--ease);
+}
+.cal-row--link:active { background: rgba(255, 255, 255, 0.12); }
+.cal-row__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cal-row__when {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cal-row__title {
+  font-size: var(--fs-2);
+  line-height: 1.35;
+  font-weight: var(--fw-strong);
+  color: var(--text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.cal-row__badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 11px;
+  font-weight: var(--fw-strong);
+  color: var(--ink-action);
+  white-space: nowrap;
+}
+.cal-module__more { margin: 2px 0 0; text-align: center; color: var(--text-dim); }
+
+/* W-72: Conversational "Join" button & push-to-talk Q&A sheet */
+.debrief-join-btn {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  border: 0;
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  transition: transform var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.debrief-join-btn:active { transform: scale(0.96); background: #E2E5EC; }
+
+.join-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.join-meta__ctx {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+.join-speak {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-dim);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-strong);
+}
+.join-speak.is-on {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+
+/* W-98: Ask-anchored Discuss card + middle-ground quick starters */
+.join-ask-card {
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--glass-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.join-ask-card__prompt {
+  margin: 0;
+  font-size: var(--fs-3);
+  font-weight: var(--fw-strong);
+  color: var(--text);
+  line-height: 1.4;
+}
+.join-ask-card__quote {
+  margin: 0;
+  font-size: var(--fs-2);
+  color: var(--text-dim);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.join-ask-card__status { color: var(--ink-action); }
+.join-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.join-starter {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--accent-line);
+  background: var(--accent-ghost-answer);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+}
+.join-starter--subtle {
+  border-color: var(--glass-line);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-dim);
+  font-weight: var(--fw-med);
+}
+.join-wrong-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* W-99: In-app Feedback -> Kaneo Backlog sheet */
+.fb-ctx {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-1);
+}
+.fb-cats {
+  display: flex;
+  gap: 6px;
+}
+.fb-cats .seg {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+.fb-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 88px;
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-3);
+  line-height: 1.45;
+  resize: vertical;
+}
+.fb-textarea::placeholder { color: var(--text-dim); }
+.fb-draft {
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--glass-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fb-draft__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fb-draft__label {
+  font-size: var(--fs-1);
+  color: var(--text-dim);
+  font-weight: var(--fw-strong);
+}
+.fb-draft__input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--hairline);
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-2);
+}
+.fb-draft__labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fb-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-strong);
+}
+.fb-chip--queued {
+  background: var(--accent-ghost-answer);
+  border: 1px solid var(--accent-line);
+}
+.fb-followups {
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed var(--glass-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fb-actions .btn {
+  flex: 1 1 140px;
+  min-height: 44px;
+}
+.fb-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.fb-recent__item {
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fb-recent__title {
+  margin: 0;
+  font-size: var(--fs-2);
+  color: var(--text);
+  font-weight: var(--fw-med);
+}
+
+.join-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-height: 38vh;
+  overflow-y: auto;
+  padding: var(--sp-2) 0;
+}
+.join-empty { margin: 0; color: var(--text-dim); line-height: 1.5; }
+.join-msg {
+  max-width: 90%;
+  padding: 10px 14px;
+  border-radius: var(--r-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.join-msg--user {
+  align-self: flex-end;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--glass-line);
+  color: var(--text);
+}
+.join-msg--assistant {
+  align-self: flex-start;
+  background: color-mix(in srgb, var(--surface-raised) 55%, rgba(126, 94, 62, 0.24));
+  border: 1px solid var(--hairline);
+  color: var(--text);
+}
+.join-msg__text { margin: 0; font-size: var(--fs-3); line-height: 1.48; }
+.join-msg__action {
+  align-self: stretch;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--r-pill);
+  border: 0;
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  font-family: var(--font-ui);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.join-msg__action[data-join-action-done="true"] {
+  background: var(--accent-ghost);
+  color: var(--text);
+  border: 1px solid var(--glass-line);
+  cursor: default;
+}
+.join-msg__action:disabled { opacity: 0.78; }
+.segmented--voices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; border-radius: var(--r-md); }
+.join-msg__replay {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--ink-action);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: var(--fs-1);
+}
+.join-msg__note { color: var(--text-dim); }
+.join-busy { margin: 0; color: var(--ink-action); }
+.join-error { margin: 0; }
+
+.join-mic {
+  width: 100%;
+  min-height: 54px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  border: 0;
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: var(--fs-3);
+  font-weight: var(--fw-strong);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+  transition: transform var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.join-mic:active { transform: scale(0.98); }
+.join-mic.is-rec {
+  background: #D9534F;
+  color: #FFFFFF;
+}
+.join-mic:disabled { opacity: 0.6; }
+
+.join-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.join-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.join-input:focus { outline: none; border-color: var(--pill-bg); }
+.join-send {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  font-weight: var(--fw-strong);
+}
+
+.join-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.join-resume {
+  flex: 1 1 0;
+  min-height: 44px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-pill);
+  color: var(--ink-action);
+}
+.join-done { flex: 1 1 0; border-radius: var(--r-pill); }
+
+/* W-73: Mail detail sheet, Mini-player Join mic, and Records local Search */
+.mini-player__join {
+  background: rgba(255, 255, 255, 0.10);
+  color: var(--text);
+  border: 1px solid var(--glass-line);
+}
+.mail-sheet { display: flex; flex-direction: column; gap: var(--sp-3); }
+.mail-sheet__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.mail-sheet__sender { font-size: var(--fs-2); font-weight: var(--fw-strong); color: var(--ink-action); }
+.mail-sheet__subject { margin: 0; color: var(--text); }
+.mail-sheet__body {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: 1.55;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--sp-3);
+}
+.search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.065);
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.search-input:focus { outline: none; border-color: var(--pill-bg); }
+.search-go {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+}
+.search-clear { flex: none; min-height: 44px; padding: 0 10px; color: var(--text-dim); }
+.search-results { display: flex; flex-direction: column; gap: var(--sp-3); }
+.search-filters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.search-filters::-webkit-scrollbar { display: none; }
+.search-filter {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-dim);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-strong);
+}
+.search-filter.is-on {
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  border-color: transparent;
+}
+.search-count { margin: 0; color: var(--text-dim); }
+.search-list { display: flex; flex-direction: column; gap: var(--sp-2); }
+.search-hit { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.search-hit--link { width: 100%; color: inherit; font: inherit; }
+.search-hit--link:active { background: rgba(255, 255, 255, 0.12); }
+.search-hit__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.search-hit__title { margin: 0; color: var(--text); }
+.search-hit__snippet { margin: 0; color: var(--text-dim); overflow-wrap: anywhere; }
+
+/* W-84: Relationship & event prep sheet (text + local audio) */
+@keyframes prep-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.42; transform: scale(0.82); }
+}
+.prep-pulse {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  box-shadow: 0 0 12px rgba(243, 244, 248, 0.55);
+  animation: prep-pulse 1.3s ease-in-out infinite;
+}
+.prep-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--sp-3);
+  margin-bottom: var(--sp-3);
+  border-radius: 18px;
+  border: 1px solid var(--glass-line);
+  background: var(--surface-raised);
+}
+.prep-progress__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.prep-progress__title { flex: 1 1 auto; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.prep-progress__elapsed { flex: none; font-variant-numeric: tabular-nums; color: var(--ink-action); }
+.prep-progress__phase { margin: 0; color: var(--text); }
+.prep-progress__note { margin: 0; color: var(--text-dim); line-height: 1.45; }
+.prep-progress__hide {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  color: var(--text);
+}
+.prep-result-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.prep-new-btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  color: var(--ink-action);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+}
+.prep-saved-audio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: 14px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-raised);
+}
+.prep-recent { margin-top: var(--sp-3); }
+.prep-recent__list { display: flex; flex-direction: column; gap: 6px; }
+.mini-player--prep { z-index: 26; }
+.mini-player--prep .mini-player__go {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.mini-player--prep .mini-player__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  overflow: hidden;
+}
+.mini-player--prep .mini-player__join {
+  width: auto;
+  padding: 0 14px;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+}
+
+/* W-86: Records -> Prep hub */
+.prep-hub { display: flex; flex-direction: column; gap: var(--sp-3); }
+.prep-hub__bar { margin-bottom: 0; }
+.prep-hub__voice {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  color: var(--ink-action);
+}
+.prep-hub__group { display: flex; flex-direction: column; gap: var(--sp-2); }
+.prep-hub__h { margin: 0; color: var(--text-dim); }
+.prep-hub__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.prep-hub__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.prep-hub__title { color: var(--text); overflow-wrap: anywhere; }
+.prep-hub__summary { margin: 0; color: var(--text-dim); overflow-wrap: anywhere; }
+.prep-hub__sub, .prep-hub__meta { margin: 0; color: var(--text-dim); }
+.prep-hub__err { margin: 0; color: var(--warn); }
+.prep-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: var(--sp-2);
+}
+.prep-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0;
+  min-width: 0;
+}
+.prep-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.prep-head__title { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.prep-head__meta { margin: 0; color: var(--text-dim); }
+.prep-head__summary { margin: 4px 0 0; color: var(--text); line-height: 1.45; overflow-wrap: anywhere; }
+
+.prep-audio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: 18px;
+  border: 1px solid var(--glass-line);
+  background: var(--surface-raised);
+}
+.prep-audio__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.prep-audio__play {
+  flex: 1 1 auto;
+  min-height: 44px;
+  border-radius: var(--r-pill);
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  font-weight: var(--fw-strong);
+  border: 0;
+}
+.prep-audio__btn {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  color: var(--text);
+}
+.prep-audio__scrub { display: flex; align-items: center; gap: 10px; }
+.prep-audio__seek { flex: 1 1 auto; min-width: 0; accent-color: var(--pill-bg); min-height: 32px; }
+.prep-audio__time { flex: none; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+
+.prep-sections { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.prep-card {
+  padding: var(--sp-3);
+  border-radius: 16px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-raised);
+  min-width: 0;
+}
+.prep-card__h { margin: 0 0 6px; color: var(--ink-action); }
+.prep-card__body {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.prep-grounded { margin: 0; color: var(--text-dim); }
+.prep-gaps__list { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+/* Weather is the only module when alone; with 2+ modules each takes 86% for the horizontal peek deck. */
+.module:only-child { flex-basis: 100%; }
+@media (prefers-reduced-motion: no-preference) { .deck { scroll-behavior: smooth; } }
+
+/* ===========================================================================
+   W-94 (PRJ-16): Calm 5-pillar focus lens, filter pills, tags, and grouping
+   ======================================================================== */
+
+.pillar-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--pillar-unclassified);
+}
+.pillar-dot--faith_people      { background: var(--pillar-faith); }
+.pillar-dot--health            { background: var(--pillar-health); }
+
+/* W-100: Meals module footer link & week detail sheet */
+.meals-module__foot {
+  margin-top: var(--sp-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.meals-module__link {
+  color: var(--text);
+  font-size: var(--fs-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.meal-sheet { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.meal-sheet__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.meal-sheet__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 8px 10px;
+  border-radius: var(--radius-tight);
+  background: rgba(255, 255, 255, 0.04);
+  min-width: 0;
+}
+.meal-sheet__row--today {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid var(--glass-line);
+}
+.meal-sheet__day { font-size: var(--fs-1); color: var(--text-dim); flex: none; min-width: 58px; }
+.meal-sheet__main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.meal-sheet__dinner { font-size: var(--fs-2); color: var(--text); font-weight: 500; }
+.meal-sheet__sides { font-size: var(--fs-1); color: var(--text-dim); font-style: italic; }
+.meal-sheet__meta { font-size: var(--fs-0); color: var(--text-dim); }
+.pillar-dot--career            { background: var(--pillar-career); }
+.pillar-dot--creative_learning { background: var(--pillar-creative); }
+.pillar-dot--life_ops          { background: var(--pillar-ops); }
+.pillar-dot--unclassified      { background: var(--pillar-unclassified); }
+
+/* Compact 44px Today lens control sitting on the greeting line */
+.pillar-lens-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-family: var(--font-ui);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+}
+.pillar-lens-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: var(--pillar-wash);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.pillar-lens-btn.is-active {
+  background: var(--pillar-wash-on);
+  border-color: var(--accent-line);
+}
+.pillar-lens-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-line);
+  background: var(--pillar-wash-on);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-3);
+  line-height: 1;
+}
+
+/* Wrapped 1-tap pillar filter bar on Debrief & Proposals (zero scroll inside .reading plate) */
+.pillar-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0;
+  max-width: 100%;
+}
+/* Single-row horizontal strip on Queue & Ledger so 5+ queue cards fit above the tab bar at 390x844 */
+.pillar-bar--scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 0;
+}
+.pillar-bar--scroll::-webkit-scrollbar { display: none; }
+.pillar-bar--scroll .pillar-pill {
+  min-height: 28px;
+  padding: 0 9px;
+}
+
+.pillar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--pillar-wash);
+  color: var(--text-dim);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-body);
+  white-space: nowrap;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.pillar-pill.is-on {
+  background: var(--pillar-wash-on);
+  border-color: var(--accent-line);
+  color: var(--text);
+  font-weight: var(--fw-strong);
+}
+.pillar-pill.is-empty:not(.is-on) {
+  opacity: 0.52;
+}
+.pillar-pill__n {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+.pillar-pill.is-on .pillar-pill__n {
+  color: var(--text-dim);
+}
+
+/* Quiet inline metadata tag on cards & section headings */
+.pillar-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-body);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.debrief-read__pillar {
+  margin: -4px 0 8px;
+}
+.debrief-pillar-note {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-dim);
+}
+
+/* Queue Priority | By pillar header & collapsible pillar groups */
+.queue__toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.queue__controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  flex-wrap: nowrap;
+}
+.queue__controls-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.queue__controls .segmented--compact { padding: 2px; }
+.queue__controls .segmented--compact .seg { min-height: 28px; padding: 0 9px; }
+.pillar-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.pillar-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.pillar-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--hairline);
+  background: var(--pillar-wash);
+  color: var(--text);
+  text-align: left;
+}
+.pillar-group__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+}
+.pillar-group__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: var(--fs-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pillar focus bottom sheet inside #settings-sheet */
+.pillar-sheet__intro {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-dim);
+}
+.pillar-sheet__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: var(--sp-3);
+}
+.pillar-sheet__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--hairline);
+  background: var(--pillar-wash);
+  color: var(--text);
+  text-align: left;
+}
+.pillar-sheet__row.is-on {
+  background: var(--pillar-wash-on);
+  border-color: var(--accent-line);
+}
+.pillar-sheet__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pillar-sheet__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-3);
+  font-weight: var(--fw-strong);
+  color: var(--text);
+}
+.pillar-sheet__desc {
+  font-size: var(--fs-1);
+  color: var(--text-dim);
+}
+.pillar-sheet__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  font-size: var(--fs-1);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.pillar-empty-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* W-103: Curated 5-pillar Watch shelf, Today module & hybrid distraction-free player */
+.watch-mod-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-family: var(--font-ui);
+}
+.watch-mod-row:hover { opacity: 0.92; }
+
+.watch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.watch-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.watch-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.watch-tools__btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.watch-dur-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.watch-momentum {
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--glass-line);
+  background: var(--surface-raised);
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.watch-momentum__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.watch-momentum__recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.watch-momentum__item {
+  font-size: var(--fs-1);
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.watch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.watch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.watch-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.watch-card__meta {
+  font-size: var(--fs-1);
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.watch-card__title {
+  margin: 0;
+  font-size: var(--fs-3);
+  font-weight: var(--fw-strong);
+  color: var(--text);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.watch-card__why {
+  margin: 0;
+  font-size: var(--fs-2);
+  color: var(--text-dim);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.watch-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.watch-card__actions .btn,
+.watch-tools__btns .btn {
+  min-height: 44px;
+}
+.watch-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-0);
+  border: 1px solid var(--accent-line);
+  background: rgba(10, 126, 164, 0.16);
+  color: var(--text);
+}
+.watch-badge--pod {
+  border-color: rgba(168, 130, 255, 0.45);
+  background: rgba(168, 130, 255, 0.14);
+}
+.watch-badge--bed {
+  border-color: rgba(120, 190, 145, 0.45);
+  background: rgba(120, 190, 145, 0.14);
+}
+.watch-bedtime {
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  border: 1px solid rgba(120, 190, 145, 0.35);
+  background: linear-gradient(135deg, rgba(120, 190, 145, 0.12), rgba(22, 26, 34, 0.72));
+  -webkit-backdrop-filter: var(--blur-surface);
+  backdrop-filter: var(--blur-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.watch-bedtime__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.watch-bedtime__title {
+  margin: 0;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  color: var(--text);
+}
+.watch-bedtime__pick {
+  margin: 0;
+  font-size: var(--fs-2);
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.watch-bedtime__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.watch-bedtime__actions .btn { min-height: 44px; }
+.watch-card__reason {
+  color: var(--ink-action);
+}
+.watch-sleep {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.04);
+}
+.watch-sleep__btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.watch-sleep__btns .pillar-pill { min-height: 44px; }
+.watch-engage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(168, 130, 255, 0.35);
+  background: rgba(168, 130, 255, 0.08);
+}
+.watch-engage-bar .btn { min-height: 44px; }
+.watch-boundary {
+  text-align: center;
+  font-size: var(--fs-1);
+  color: var(--text-dim);
+  padding: var(--sp-2) 0 var(--sp-3);
+}
+.watch-player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.watch-player__modes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.watch-player__stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  background: rgba(12, 13, 17, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.watch-player__stage--audio {
+  aspect-ratio: auto;
+  padding: var(--sp-2);
+}
+.watch-player__video,
+.watch-player__iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.watch-player__audio {
+  width: 100%;
+}
+.watch-player__facade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  text-align: center;
+}
+.watch-takeaway {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--hairline);
+}
+.watch-takeaway__input,
+.watch-form__input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--glass-line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-2);
+  box-sizing: border-box;
+}
+.watch-takeaway__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.watch-chan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.watch-chan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.04);
+  min-width: 0;
+}

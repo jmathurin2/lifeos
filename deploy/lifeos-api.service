@@ -1,0 +1,79 @@
+# lifeos-api.service — systemd USER unit for the lifeos overlay API.
+#
+# INSTALLED since 2026-11-04 at ~/.config/systemd/user/lifeos-api.service, enabled
+# (starts at login), active on 127.0.0.1:8410. Edit this file, then:
+#   cp deploy/lifeos-api.service ~/.config/systemd/user/lifeos-api.service
+#   systemctl --user daemon-reload && systemctl --user restart lifeos-api
+# (This file is the source of truth; the installed copy is a copy of it. They were
+# edited separately once and drifted — do not do that again.)
+#
+# Interpreter: /usr/bin/python3 (system python, NOT the shell-default python3,
+# which is a Hermes venv). Verified on this box 2026-11-03:
+#   /usr/bin/python3  → fastapi 0.136.3, uvicorn 0.48.0, httpx 0.28.1
+# The shell-default python3 also has them, but it lives inside a Hermes-managed
+# venv that can be rebuilt out from under the service — pin the system one.
+#
+# How the process resolves the read-model DB path (readmodel/lifeos.db):
+# api/main.py resolves it from its own file location, NOT from the cwd:
+#     REPO_ROOT  = Path(__file__).resolve().parent.parent          (main.py:80)
+#     DEFAULT_DB = REPO_ROOT / "readmodel" / "lifeos.db"           (main.py:82)
+# The override for the READ MODEL is the CLI flag `--db` (main.py:3371); there
+# is no env var and no config file. A SECOND flag, `--weather-db`, names the
+# collector's snapshot (default readmodel/weather.db); it is opened READ-ONLY
+# (docs/16 §1) and is not part of the read model. The module-level `app = create_app(DEFAULT_DB)` used by a
+# bare `uvicorn api.main:app` is hard-wired to that same file-relative default
+# and cannot take a path — so to set the DB explicitly we exec api/main.py,
+# which is itself the uvicorn entrypoint (main() calls uvicorn.run(
+# create_app(store.db_path, weather_db=store.weather_db), ...), main.py:3438)
+# with the exact path below.
+# Result is the same uvicorn server serving the api.main app, with the DB
+# pinned to the one existing read model instead of a resolved default.
+
+[Unit]
+Description=lifeos overlay API (read-only surface over readmodel/lifeos.db)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/user/Documents/GitHub/lifeos
+# Explicit DB path: the existing read model only. `--db` must never name a
+# second SQLite file, and this unit never builds one (no readmodel/build.sh).
+# The weather snapshot is a separate READ-ONLY file (docs/16 §1): the process
+# opens it with mode=ro (no write, no immutable=1) and never creates it. A
+# missing weather.db is a 200 `not_reported` on /weather, not a startup failure.
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/api/main.py \
+    --db /home/user/Documents/GitHub/lifeos/readmodel/lifeos.db \
+    --host 127.0.0.1 \
+    --port 8410
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+# The greeting's name (docs/16 §3 `display_name`). Deliberately NOT written in this
+# file: this repo holds no personal data (AGENTS.md rule 2), so the value lives in a
+# mode-0600 file outside the repo. `-` means "absent is fine" — with no file, the API
+# answers display_name: null and the client greets without a name.
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+Restart=on-failure
+RestartSec=3
+MemoryHigh=300M
+MemoryMax=512M
+
+# Hardening. NOTE ON WRITES: the API is read-only for GETs (mode=ro&immutable=1,
+# PRAGMA query_only=1) but takes a writable handle (mode=rw) for exactly two
+# operations — dismiss and listen (main.py:2112 and main.py:2258), each writing
+# a small amount of state into lifeos.db (and its -journal/-wal/-shm sidecars
+# in the same directory). ReadWritePaths below MUST include the readmodel
+# directory or those two routes break. Nothing else in the repo is written.
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# uvicorn listens on TCP only.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,67 @@
+# lifeos-asks.service — systemd USER unit: read what each recent debrief ASKS of the reader (W-53).
+#
+# NOT INSTALLED. The orchestrator installs it (this file is the source of truth; the installed copy
+# is a copy of it):
+#   cp deploy/lifeos-asks.service deploy/lifeos-asks.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-asks.timer
+# Run it once by hand:  systemctl --user start lifeos-asks.service
+# Read the last run:    journalctl --user -u lifeos-asks -n 40
+# Turn it off:          systemctl --user disable --now lifeos-asks.timer
+#
+# Why it exists: "is this worth a reply?", "make sure you've checked on this" -- the debriefs ask things
+# of the reader, and the app now lets him check them off or correct them. Finding the asks needs a model
+# (a regex also hits the rhetorical questions in the verse), so this reads each debrief of the last three
+# local days that has not been read, with the LOCAL vLLM (http://192.0.2.41:30000/v1, model local-model,
+# thinking off, temperature 0), into readmodel/asks/<kind>-<slot>-<date>.json. The 15-minute rebuild LOADS
+# those files by name -- only when the file's text digest still matches the debrief -- and re-checks every
+# ask (its quote must be verbatim in its section). See readmodel/asks.py's docstring.
+#
+# It is its own unit, not a build step, for the reason speak.py and mail fetch are: it is a network call
+# to a GPU box that can be down or busy, and a rebuild must stay ~1 minute and never fail because of it.
+# `readmodel/build.sh` never calls the model.
+#
+# Failure semantics: a model outage leaves every existing file untouched, writes no partial file, and
+# exits 3 (a failed unit you can see with `systemctl --user --failed`); the debriefs' text is unaffected
+# and the app simply shows no "Asked of you" list for a debrief that has not been read. The next tick is
+# the retry. The `debriefs` note on Infra says how many have been read and why not (asks.py leaves a
+# one-line `asks.status` beside its files).
+#   exit 0 ok / nothing to do · 2 bad arguments · 3 model down or an extraction failed · 4 vault
+#   unreadable · 5 filesystem problem.
+#
+# Timing: a run that finds every debrief already read costs a vault scan and no network call. A debrief is
+# ~4-8 K characters and takes a few seconds; 10 min is "hung", not "slow". A second tick while one is
+# running is a no-op (the unit is still active, and asks.py holds a lock).
+#
+# The sandbox is the hard rule, enforced by the OS: the whole filesystem is read-only to this job except
+# readmodel/ (where readmodel/asks/ lives). The vault is only read; nothing under ~/.hermes is touched. The
+# one network destination is the LAN model host; asks.py refuses any other address itself (a private or
+# loopback address only, no redirects) -- the unit does not repeat that with IPAddressAllow because user
+# units cannot reliably load the cgroup BPF filter.
+
+[Unit]
+Description=lifeos debrief asks: local model -> readmodel/asks/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/asks.py
+TimeoutStartSec=10min
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# The LAN model host over HTTP, plus DNS.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

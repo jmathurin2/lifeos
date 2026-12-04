@@ -1,0 +1,66 @@
+# lifeos-refresh.service — systemd USER unit: rebuild the read model so it is never a day old.
+#
+# TO INSTALL (not yet installed; the owner's session does it, D-9):
+#   cp deploy/lifeos-refresh.service deploy/lifeos-refresh.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-refresh.timer
+# (This file is the source of truth; the installed copy is a copy of it.)
+# Run it once by hand:  systemctl --user start lifeos-refresh.service
+# Read the last run:    journalctl --user -u lifeos-refresh -n 40
+# Turn it off:          systemctl --user disable --now lifeos-refresh.timer
+#
+# Why it exists (W-35, goal G1): the read model used to be rebuilt once a day, at 05:30, so
+# by evening "needs you" was the morning's — most of a day's SMS and notifications arrive
+# after 05:30. Since W-32 a build touches no network and takes ~12 s, so it can run every
+# 15 minutes. It is the nightly unit's first step on its own: readmodel/build.sh, and NO
+# brief. The brief is written once, at 05:30, by lifeos-nightly.service.
+#
+# Exit codes of build.sh that matter here:
+#   7 = another build holds <db>.lock (the nightly run, a hand-run build, or the previous
+#       tick still going). That is a SKIPPED TICK, not a failure, so it is listed in
+#       SuccessExitStatus and the unit stays green; the next tick is 15 minutes away.
+#       LIFEOS_BUILD_LOCK_WAIT is deliberately NOT set here: a tick never waits.
+#   5 = a database error in the mail copy; 8 = the swap lock could not be created. Those are
+#       real failures: the unit fails, the served read model is untouched (it is built beside
+#       the served file and swapped in only after validating, README §1).
+#
+# The 05:30 nightly run never lands on a tick: the timer fires at :07 :22 :37 :52, never at
+# :30. Should a tick still be building when the nightly build starts, the nightly unit waits
+# for it (LIFEOS_BUILD_LOCK_WAIT=300 there) rather than skipping.
+#
+# The sandbox is the hard rule, enforced by the OS, and is the same as the nightly unit's:
+# the whole filesystem is read-only to this job except readmodel/. Every upstream store
+# (~/eventlog, ~/sms-sync, ~/notification-funnel, ~/.zkr, ~/.hermes) is therefore unwritable
+# no matter what the code does (AGENTS.md rule 1). No credential is read and no network is
+# needed; AF_INET/AF_INET6 are kept only so the unit's sandbox is line-for-line the nightly's.
+
+[Unit]
+Description=lifeos refresh: rebuild readmodel/lifeos.db (no brief), every 15 minutes
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/home/user/Documents/GitHub/lifeos/readmodel/build.sh
+# W-79: refresh gitignored debrief_context.json right after the read model swaps (read-only, zero LLM/network).
+ExecStartPost=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/debrief_context.py
+# Exit 7 = another build holds the lock: skip this tick, do not fail the unit.
+SuccessExitStatus=7
+# A build is ~12 s (measured 2026-11-14); 5 min means hung, and must be well under the 15 the
+# next tick is away, so a hung build frees the lock before the tick after it.
+TimeoutStartSec=5min
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# The build itself needs no network; kept identical to lifeos-nightly.service.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

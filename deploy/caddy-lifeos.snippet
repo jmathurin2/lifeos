@@ -1,0 +1,72 @@
+# caddy-lifeos.snippet — Caddyfile block for lifeos.example.com.
+# NOT installed. Paste into the `*.example.com` site block in the LIVE file
+# /DATA/AppData/caddy/Caddyfile (the infra-repo copy at
+# ~/infra/hosts/home-server/stacks/caddy/Caddyfile is a 3-line stale stub),
+# BEFORE the default catch-all — handle blocks are order-sensitive.
+#
+# Apply order for this box (see the homelab-service-deploy skill):
+#   docker restart caddy                       # clears stale bind-mount handles
+#   docker exec caddy caddy validate --config /etc/caddy/Caddyfile
+#   docker exec caddy caddy reload  --config /etc/caddy/Caddyfile
+# Editing the file alone does nothing; a reload without the restart can hit
+# "stale file handle". The restart is also required anyway for the new volume.
+
+# --- Tailscale-only mechanism, mirrored from the existing private sites ---------
+# Caddy serves `*.example.com` with a Cloudflare DNS-01 wildcard cert (the image
+# must stay caddybuilds/caddy-cloudflare), so any subdomain gets HTTPS without
+# public DNS. The hostname resolves ONLY inside the tailnet: Pi-hole local record
+# maps it to this host's Tailscale IP, Pi-hole is tailnet DNS via split DNS, and
+# public DNS has no A record. Verified by the homelab agent on this box:
+#   dig practice.example.com @1.1.1.1          -> empty
+#   dig practice.example.com @192.0.2.100  -> 192.0.2.121
+# So no IP allowlist belongs in Caddy. DNS side, via the Pi-hole v6 API (NOT by
+# editing custom-hosts inside the container, and PATCH replaces the WHOLE hosts
+# array — read it first and re-send every existing record plus the new one):
+#   192.0.2.121 lifeos.example.com
+
+# --- LAYOUT: API at the site root, client under /app/ --------------------------
+# This is the INVERSE of the earlier draft, which put the API under /api/* and the
+# client at /. web/app.js resolves API_BASE to '' (same origin) unless ?api= is
+# given, and web/index.html references tokens.css, app.js, manifest.webmanifest
+# and icon-192.png RELATIVELY. With the API under /api/* and the client at /,
+# every fetch hits the static handler and 404s — a broken deployment that looks
+# like a broken API.
+#
+# API at the root keeps the contract paths exactly as docs/16 words them
+# (`GET /brief/latest`, not `GET /api/brief/latest`), needs no route list in
+# Caddy, and needs no client change. The client's relative asset paths resolve
+# under /app/ for free.
+
+@lifeos host lifeos.example.com
+handle @lifeos {
+	# Static PWA client, under /app/ so the API keeps the root.
+	handle_path /app/* {
+		root * /srv/lifeos-web
+		try_files {path} /index.html
+		file_server
+	}
+
+	# Everything else is the contract — the systemd user unit on loopback.
+	reverse_proxy 127.0.0.1:8410 {
+		header_up X-Forwarded-Proto https
+	}
+}
+
+# --- Filesystem prerequisite ---------------------------------------------------
+# Caddy runs --network host (so 127.0.0.1:8410 is reachable from inside it), but
+# its only mounts are data/, config/ and the Caddyfile:
+#   docker exec caddy ls /home/user -> No such file or directory
+# So the caddy compose file needs ONE added volume, read-only:
+#   /home/user/Documents/GitHub/lifeos/web:/srv/lifeos-web:ro
+# Without it /app/* 404s, which reads like a missing file rather than a missing
+# mount. Check the mount before debugging the client.
+
+# --- Verify after applying -----------------------------------------------------
+#   dig +short lifeos.example.com @192.0.2.121          -> 192.0.2.121
+#   curl -s -m 5 -o /dev/null -w '%{http_code}\n' https://lifeos.example.com/brief/latest   -> 200
+#   curl -s https://lifeos.example.com/brief/latest | head -c 120                          -> the published row
+#   curl -s -m 5 -o /dev/null -w '%{http_code}\n' https://lifeos.example.com/app/           -> 200
+#   docker inspect --format '{{.State.RestartCount}}' caddy                                  -> 0 (after the intended restart)
+# If the installed PWA opens the API root instead of the client, that is
+# web/manifest.webmanifest's start_url/scope not covering /app/ — check the
+# manifest rather than adding a redirect.

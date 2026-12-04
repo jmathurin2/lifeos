@@ -1,0 +1,65 @@
+# lifeos-email.service — systemd USER unit: fetch mail into this layer's own mail file.
+#
+# INSTALLED since 2026-11-14 at ~/.config/systemd/user/lifeos-email.service, driven by
+# lifeos-email.timer (hourly). Edit this file, then:
+#   cp deploy/lifeos-email.service deploy/lifeos-email.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-email.timer
+# (This file is the source of truth; the installed copy is a copy of it.)
+# Run it once by hand:  systemctl --user start lifeos-email.service
+# Read the last run:    journalctl --user -u lifeos-email -n 40
+# Turn it off:          systemctl --user disable --now lifeos-email.timer
+#
+# Why it exists (W-32, owner decision D-9): this is the ONLY step in the layer that reaches
+# the network. It used to live inside readmodel/build.sh, where it was ~120 s of a ~140 s
+# build and where a dead Gmail token failed the whole rebuild. Now a rebuild copies mail
+# from readmodel/email.db and touches no network and no credential.
+#
+# What one run does (readmodel/import_email_cache.py, `fetch`):
+#   1. creates readmodel/email.db if it is missing, or rebuilds it under a changed
+#      schema.sql — keeping every row's id;
+#   2. runs import_email.py against it, read-only on the Gmail side (gmail search|get|labels
+#      only; a token carrying gmail.send or gmail.modify is refused outright), last 2 days.
+#      Mail already in the file is ignored by its dedupe key, so mail ACCUMULATES.
+#
+# Which mailbox: LIFEOS_GMAIL_PROFILE (default `personal`) -> that Hermes profile's
+# google_token.json. Pinned, not guessed: measured 2026-11-13, only `personal` holds a live
+# grant. Override it in ~/.config/lifeos/env, never in this file.
+#
+# Failure semantics: a failed fetch is a failed unit and leaves email.db exactly as it was
+# (exit 1 no token file · 3 token refused · 4 Gmail/tool failure · 5 database). It does NOT
+# fail a rebuild. Instead the next rebuild that finds the last good fetch older than two
+# hours marks the email feed dead on the Infra tab, with the stamp of that last good fetch —
+# a stalled fetch must never look like a quiet inbox.
+#
+# The sandbox is the hard rule, enforced by the OS: the whole filesystem is read-only to
+# this job except readmodel/. The Gmail token is only read — import_email.py copies it into
+# a private temp dir (PrivateTmp) and refreshes the copy, never the original.
+
+[Unit]
+Description=lifeos mail fetch: Gmail (read-only) -> readmodel/email.db
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/import_email_cache.py fetch
+# A two-day window is a few dozen messages at ~0.5 s each; 15 min means hung, not slow.
+TimeoutStartSec=15min
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# Gmail over HTTPS, plus DNS.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

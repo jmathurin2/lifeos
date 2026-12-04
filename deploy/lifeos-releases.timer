@@ -1,0 +1,24 @@
+# lifeos-releases.timer — check the upstream Hermes release notes once a day, 06:27 local.
+#
+# NOT INSTALLED (see lifeos-releases.service for the install steps and how to turn it off).
+#
+# Why once a day: Hermes cuts a stable release every few days (canaries daily, which this job ignores), and the
+# weekly proposals (W-62) are the consumer; one check a day is far inside GitHub's unauthenticated limit (60
+# requests an hour). 06:27 is a morning hour no other timer here claims (nightly is 05:30); RandomizedDelaySec
+# spreads it so it does not land on the minute the 15-minute timers (asks, speak, answers, refresh) fire.
+#
+# Persistent=true: if the box was off at 06:27, check at the next boot instead of waiting a day.
+# Failure semantics: nothing retries inside a run; an outage keeps the cache and says so in releases.status.
+
+[Unit]
+Description=lifeos upstream Hermes release notes, daily
+
+[Timer]
+OnCalendar=*-*-* 06:27:00
+RandomizedDelaySec=10min
+Persistent=true
+AccuracySec=1min
+Unit=lifeos-releases.service
+
+[Install]
+WantedBy=timers.target

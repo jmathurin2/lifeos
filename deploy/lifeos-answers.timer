@@ -1,0 +1,25 @@
+# lifeos-answers.timer — send settled answers to Hindsight every 15 minutes at :05, :20, :35, :50.
+#
+# NOT INSTALLED (see lifeos-answers.service for the install steps and how to turn it off).
+#
+# Why :05/15: the other lifeos timers sit at :02 (asks), :07 (rebuild) and :12 (speak) of each quarter; :05 keeps
+# off the TTS and model ticks and lets the rebuild at :07 read this run's `answers_sent.status` into the Infra note.
+#
+# Why every 15 minutes: an answer is only sent once it has been the latest for 10 minutes (the undo window), so the
+# worst case is ~25 minutes from the tap to the memory; a run with nothing to send costs two small database reads and
+# no network call.
+#
+# Persistent=true: if the box was off at a tick, run at the next boot. Nothing retries inside a run; the next tick
+# is the retry.
+
+[Unit]
+Description=lifeos answers to Hermes, every 15 minutes at :05
+
+[Timer]
+OnCalendar=*:05/15
+Persistent=true
+AccuracySec=30s
+Unit=lifeos-answers.service
+
+[Install]
+WantedBy=timers.target

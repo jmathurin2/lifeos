@@ -1,0 +1,66 @@
+# lifeos-nightly.service — systemd USER unit: rebuild the read model, then write the brief.
+#
+# INSTALLED since 2026-11-13 at ~/.config/systemd/user/lifeos-nightly.service,
+# driven by lifeos-nightly.timer (05:30 local). Edit this file, then:
+#   cp deploy/lifeos-nightly.service deploy/lifeos-nightly.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-nightly.timer
+# (This file is the source of truth; the installed copy is a copy of it.)
+# Run it once by hand:  systemctl --user start lifeos-nightly.service
+# Read the last run:    journalctl --user -u lifeos-nightly -n 60
+#
+# Why a timer and not a Hermes cron job: owner decision D-1 (2026-11-11) — a systemd
+# user timer from this repo, nothing under ~/.hermes/. Hermes' cron file is Hermes' file.
+#
+# Two steps, in this order, and systemd stops at the first one that fails:
+#   1. readmodel/build.sh  — builds beside the served file and swaps it in only when the
+#      new one validated (readmodel/README.md §1). A failed build leaves yesterday's
+#      read model serving, byte-identical. It reaches no network since 2026-11-14 (W-32):
+#      mail is copied from readmodel/email.db, which lifeos-email.timer keeps fresh, so a
+#      Gmail outage can no longer fail this unit — it shows as a dead email feed instead.
+#      Exit 5 = a database error in that copy, 7 = another build is running and
+#      did not finish within LIFEOS_BUILD_LOCK_WAIT (see below).
+#   2. readmodel/brief.py  — writes today's brief with the LOCAL model. Exit 1 means a
+#      brief row was written with status='failed' plus an ingest_run row saying so: a
+#      real failed night, which is why it fails the unit and shows on the Infra tab
+#      instead of looking like a quiet day.
+#
+# The sandbox is the hard rule, enforced by the OS: the whole filesystem is read-only
+# to this job except readmodel/. Every upstream store (~/eventlog, ~/sms-sync,
+# ~/notification-funnel, ~/.zkr, ~/.hermes) is therefore unwritable no matter what the
+# code does (AGENTS.md rule 1). This unit reads no credential at all: the Gmail token is
+# lifeos-email.service's business.
+
+[Unit]
+Description=lifeos nightly: rebuild readmodel/lifeos.db, then generate the brief
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/home/user/Documents/GitHub/lifeos/readmodel/build.sh
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/brief.py
+# A green build is ~2.5 min (measured 146–157 s on 2026-11-13) and the brief a minute
+# or two; 20 min is the point at which something is hung, not slow.
+TimeoutStartSec=20min
+# A refresh tick (lifeos-refresh.timer, every 15 min, ~12 s) may be building when this run
+# starts. Wait up to 5 min for its lock instead of exiting 7 -- a skipped 05:30 would mean
+# no brief that morning (W-35).
+Environment=LIFEOS_BUILD_LOCK_WAIT=300
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# The local model on the LAN (brief.py), plus DNS. The build itself needs no network.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

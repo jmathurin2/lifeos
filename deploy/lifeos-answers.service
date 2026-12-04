@@ -1,0 +1,55 @@
+# lifeos-answers.service — systemd USER unit: tell the personal agent what you answered (W-54, decision D-11).
+#
+# NOT INSTALLED. The orchestrator installs it (this file is the source of truth; the installed copy is a copy):
+#   cp deploy/lifeos-answers.service deploy/lifeos-answers.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now lifeos-answers.timer
+# Run it once by hand:  systemctl --user start lifeos-answers.service
+# Read the last run:    journalctl --user -u lifeos-answers -n 40     (counts only: no answer text is ever logged)
+# Turn it off:          systemctl --user disable --now lifeos-answers.timer
+#
+# Why it exists: without it, an ask you checked off in the app is asked again tomorrow. Hermes' personal agent
+# recalls from the Hindsight bank `obsidian` (its profile's HINDSIGHT_BANK_ID), so each answer that has been the
+# latest for 10 minutes (the undo window) is retained there as one plain sentence under the document id
+# `lifeos-ask-<ask_id>`, tags `lifeos-answer` and `debrief-ask`. A changed answer REPLACES it (update_mode replace);
+# a cleared one RETRACTS it (DELETE the document). readmodel/answers_to_hermes.py's docstring has the proof.
+#
+# It is its own unit, not a build step, for the reason speak.py and asks.py are: a retain runs the server's local
+# model and can be slow or down, and a rebuild must stay ~1 minute and never fail because of it.
+#
+# Failure semantics: a Hindsight outage sends nothing, records nothing and exits 3 (a failed unit you can see with
+# `systemctl --user --failed`); the next tick retries. One refused item is not recorded, the rest still go. The
+# `debriefs` note on Infra says "Answers to Hermes: N sent, N waiting, N failing" (answers_sent.status).
+#   exit 0 ok / nothing to do · 2 bad arguments · 3 Hindsight down or an item failed · 5 filesystem problem.
+#
+# The sandbox is the hard rule, enforced by the OS: the whole filesystem is read-only to this job except
+# readmodel/ (its ledger answers_sent.db and the status line). answers.db and lifeos.db are opened read-only; the
+# vault and ~/.hermes are not touched. The one network destination is Hindsight on 127.0.0.1:8889; the script
+# refuses any other address itself (loopback only, no redirects, only the banks obsidian and lifeos-verify-*) —
+# the unit does not repeat that with IPAddressAllow because user units cannot reliably load the cgroup BPF filter.
+
+[Unit]
+Description=lifeos answers to Hermes: answers.db -> Hindsight bank obsidian
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/user/Documents/GitHub/lifeos/readmodel
+ExecStart=/usr/bin/python3 /home/user/Documents/GitHub/lifeos/readmodel/answers_to_hermes.py
+TimeoutStartSec=5min
+Environment=HOME=/home/user
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/user/.config/lifeos/env
+
+ProtectSystem=strict
+ReadWritePaths=/home/user/Documents/GitHub/lifeos/readmodel
+ProtectHome=read-only
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# Hindsight over loopback HTTP, plus the resolver for "localhost".
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target
